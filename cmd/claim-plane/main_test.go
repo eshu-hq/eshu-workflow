@@ -27,6 +27,7 @@ func testLogger() *slog.Logger {
 type capturedLog struct {
 	level slog.Level
 	msg   string
+	attrs map[string]slog.Value
 }
 
 // captureHandler collects slog records in memory.
@@ -37,7 +38,12 @@ type captureHandler struct {
 func (h *captureHandler) Enabled(context.Context, slog.Level) bool { return true }
 
 func (h *captureHandler) Handle(_ context.Context, r slog.Record) error {
-	*h.records = append(*h.records, capturedLog{level: r.Level, msg: r.Message})
+	rec := capturedLog{level: r.Level, msg: r.Message, attrs: map[string]slog.Value{}}
+	r.Attrs(func(attr slog.Attr) bool {
+		rec.attrs[attr.Key] = attr.Value.Resolve()
+		return true
+	})
+	*h.records = append(*h.records, rec)
 	return nil
 }
 
