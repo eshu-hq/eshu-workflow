@@ -70,7 +70,7 @@
 # action runs inside the reusable at its pin):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   eshu-hq/.github go-collector-ci      048d30a904b9e5f02ab8276285f0e889ce7820b0
+#   eshu-hq/.github go-collector-ci      f52630d858905cb54afa00125fb87b6bb5555cd1
 
 name: ci
 

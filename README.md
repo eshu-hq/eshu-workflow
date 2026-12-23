@@ -52,7 +52,7 @@ has no production pairing yet.
 
 ## Shortest path in
 
-You'll need Go 1.26.11 and a Postgres database the claim-plane can own.
+You'll need Go 1.26.12 and a Postgres database the claim-plane can own.
 It runs its own fresh-install migrations from `store/migrations` at
 startup.
 
