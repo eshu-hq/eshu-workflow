@@ -50,10 +50,56 @@ WHERE item.work_item_id = candidate.work_item_id
   AND EXISTS (SELECT 1 FROM updated_claim)
 `
 
-// failClaimRetryableQuery ends the epoch retryable and requeues the item.
+// failureClassAttemptBudgetExhausted stamps a retryable failure the store
+// escalated to terminal because the work item reached its attempt budget.
+// It stays internal to this package: the protocol surface does not name
+// store-side escalation classes.
+const failureClassAttemptBudgetExhausted = "attempt_budget_exhausted"
+
+// failRetryableFallbackClass stamps a retryable failure that arrived with
+// a blank failure class.
+const failRetryableFallbackClass = "retryable"
+
+// failRetryableFallbackMessage stamps a retryable failure that arrived
+// with a blank failure message. It is bounded and carries no scopes,
+// claim IDs, URLs, or secrets.
+const failRetryableFallbackMessage = "retryable claim failure recorded without caller telemetry"
+
+// failClaimRetryableQuery ends the epoch retryable and requeues the item,
+// with three store-side guards mirrored from the in-tree statement:
+//
+//   - Blank caller telemetry falls back to bounded non-empty values: the
+//     requeue leg coalesces the blank-tolerant $7/$8 caller values onto
+//     the $14/$15 fallbacks instead of NULL, so a caller that omits
+//     FailureClass/FailureMessage no longer leaves empty failure
+//     telemetry behind. Non-empty caller values pass through untouched
+//     beyond BTRIM's space-only trim.
+//   - A caller VisibleAt at or before ObservedAt yields to an atomic
+//     SQL-side exponential backoff floor from the locked attempt count
+//     (min(1s * 2^(attempt-1), 1h)), so a zero VisibleAt parks the item
+//     1s out instead of requeueing it immediately visible. A strictly
+//     future caller VisibleAt ($2 > $1) is honored unchanged, including
+//     sub-second horizons.
+//   - The candidate splits on the bound attempt budget ($12): below the
+//     budget the item requeues to pending, at or past it the claim and
+//     the item dead-letter atomically to failed_terminal with $13 and
+//     failure_terminal, preserving item.visible_at and
+//     current_fencing_token for the replay gate.
+//
+// The claim legs stay split CTEs, but the work item row is written
+// exactly once, by the final UPDATE with CASE branches: a CTE-plus-main
+// double write of the same row reports rows-affected 0, which would fake
+// every success as a fenced-away epoch. The EXISTS gate on updated_claim
+// keeps the pre-guard shape: the item moves only when the claim moved.
+//
+// $1 now, $2 visible_at, $3 fencing, $4 owner, $5 claim_id,
+// $6 work_item_id, $7 failure_class, $8 failure_message,
+// $9 failure_operation, $10 failure_status_code, $11 failure_terminal,
+// $12 max attempts, $13 attempt-budget-exhausted class, $14 fallback
+// class, $15 fallback message.
 const failClaimRetryableQuery = `
 WITH candidate AS (
-    SELECT item.work_item_id
+    SELECT item.work_item_id, item.attempt_count AS work_attempt_count
     FROM workflow_work_items AS item
     JOIN workflow_claims AS claim
       ON claim.claim_id = $5
@@ -68,33 +114,59 @@ WITH candidate AS (
       AND claim.status = 'active'
     FOR UPDATE OF item, claim
 ),
-updated_claim AS (
+requeue_candidate AS (
+    SELECT * FROM candidate WHERE work_attempt_count < $12
+),
+deadletter_candidate AS (
+    SELECT * FROM candidate WHERE work_attempt_count >= $12
+),
+updated_claim_requeue AS (
     UPDATE workflow_claims AS claim
     SET status = 'failed_retryable',
         finished_at = $1,
-        failure_class = NULLIF($7, ''),
-        failure_message = NULLIF($8, ''),
+        failure_class = COALESCE(NULLIF(BTRIM($7), ''), $14),
+        failure_message = COALESCE(NULLIF(BTRIM($8), ''), $15),
         failure_operation = NULLIF($9, ''),
         failure_status_code = NULLIF($10, 0),
         failure_terminal = $11,
         updated_at = $1
-    FROM candidate
+    FROM requeue_candidate
     WHERE claim.claim_id = $5
-      AND claim.work_item_id = candidate.work_item_id
+      AND claim.work_item_id = requeue_candidate.work_item_id
     RETURNING claim.claim_id
+),
+updated_claim_deadletter AS (
+    UPDATE workflow_claims AS claim
+    SET status = 'failed_terminal',
+        finished_at = $1,
+        failure_class = $13,
+        failure_message = COALESCE(NULLIF(BTRIM($8), ''), 'retryable claim failures exhausted retry budget ' || $12::text || ' at attempt ' || deadletter_candidate.work_attempt_count::text),
+        failure_operation = NULLIF($9, ''),
+        failure_status_code = NULLIF($10, 0),
+        failure_terminal = TRUE,
+        updated_at = $1
+    FROM deadletter_candidate
+    WHERE claim.claim_id = $5
+      AND claim.work_item_id = deadletter_candidate.work_item_id
+    RETURNING claim.claim_id
+),
+updated_claim AS (
+    SELECT * FROM updated_claim_requeue
+    UNION ALL
+    SELECT * FROM updated_claim_deadletter
 )
 UPDATE workflow_work_items AS item
-SET status = 'pending',
+SET status = CASE WHEN candidate.work_attempt_count >= $12 THEN 'failed_terminal' ELSE 'pending' END,
     current_claim_id = NULL,
     current_owner_id = NULL,
     lease_expires_at = NULL,
-    visible_at = $2,
+    visible_at = CASE WHEN candidate.work_attempt_count >= $12 THEN item.visible_at WHEN $2 > $1 THEN $2 ELSE $1 + make_interval(secs => LEAST(3600, 1 << LEAST(GREATEST(candidate.work_attempt_count, 1) - 1, 30))) END,
     updated_at = $1,
-    last_failure_class = NULLIF($7, ''),
-    last_failure_message = NULLIF($8, ''),
+    last_failure_class = CASE WHEN candidate.work_attempt_count >= $12 THEN $13 ELSE COALESCE(NULLIF(BTRIM($7), ''), $14) END,
+    last_failure_message = CASE WHEN candidate.work_attempt_count >= $12 THEN COALESCE(NULLIF(BTRIM($8), ''), 'retryable claim failures exhausted retry budget ' || $12::text || ' at attempt ' || candidate.work_attempt_count::text) ELSE COALESCE(NULLIF(BTRIM($8), ''), $15) END,
     last_failure_operation = NULLIF($9, ''),
     last_failure_status_code = NULLIF($10, 0),
-    last_failure_terminal = $11
+    last_failure_terminal = CASE WHEN candidate.work_attempt_count >= $12 THEN TRUE ELSE $11 END
 FROM candidate
 WHERE item.work_item_id = candidate.work_item_id
   AND EXISTS (SELECT 1 FROM updated_claim)
