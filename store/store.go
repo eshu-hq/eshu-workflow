@@ -25,8 +25,8 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Config carries the server-side claim policy: pacing, quotas, and the
-// degraded-mode quota floor.
+// Config carries the server-side claim policy: pacing, quotas, the
+// degraded-mode quota floor, and the retryable-failure attempt budget.
 type Config struct {
 	// Pacing configures the shared hysteresis latch. Zero disables pacing.
 	Pacing workflowv1.ClaimPacingConfig

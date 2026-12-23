@@ -124,7 +124,7 @@ func TestFailRetryableDeadLettersAtDefaultBudget(t *testing.T) {
 
 	// A caller message on the dead-letter leg is preserved (BTRIM), and
 	// the class is still the budget class. Fresh item, budget 10 again.
-	last := driveAttempts(t, st, pool, "budget-2", 10, func(attempt int, m *workflowv1.ClaimMutation) {
+	driveAttempts(t, st, pool, "budget-2", 10, func(attempt int, m *workflowv1.ClaimMutation) {
 		if attempt == 10 {
 			m.FailureClass = "provider_error"
 			m.FailureMessage = "  still broken  "
@@ -132,7 +132,6 @@ func TestFailRetryableDeadLettersAtDefaultBudget(t *testing.T) {
 			m.FailureStatusCode = 429
 		}
 	})
-	_ = last
 	claim = readClaimRow(t, pool, "budget-2-claim-10")
 	if got := strVal(t, claim.failureClass); got != "attempt_budget_exhausted" {
 		t.Fatalf("budget-2 attempt 10 failure_class = %q, want attempt_budget_exhausted", got)
@@ -145,6 +144,22 @@ func TestFailRetryableDeadLettersAtDefaultBudget(t *testing.T) {
 	}
 	if claim.failureStatusCode == nil || *claim.failureStatusCode != 429 {
 		t.Fatalf("budget-2 attempt 10 failure_status_code = %v, want 429", claim.failureStatusCode)
+	}
+	item = readItemRow(t, pool, "budget-2")
+	if got := strVal(t, item.lastFailureClass); got != "attempt_budget_exhausted" {
+		t.Fatalf("budget-2 item last_failure_class = %q, want attempt_budget_exhausted", got)
+	}
+	if got := strVal(t, item.lastFailureMessage); got != "still broken" {
+		t.Fatalf("budget-2 item last_failure_message = %q, want still broken", got)
+	}
+	if got := strVal(t, item.lastFailureOp); got != "collect_failure" {
+		t.Fatalf("budget-2 item last_failure_operation = %q, want collect_failure", got)
+	}
+	if item.lastFailureCode == nil || *item.lastFailureCode != 429 {
+		t.Fatalf("budget-2 item last_failure_status_code = %v, want 429", item.lastFailureCode)
+	}
+	if item.lastFailureTerminal == nil || !*item.lastFailureTerminal {
+		t.Fatalf("budget-2 item last_failure_terminal = %v, want true", item.lastFailureTerminal)
 	}
 }
 
@@ -258,6 +273,23 @@ func TestFailRetryableReplayAfterReclaimIsStale(t *testing.T) {
 	}
 }
 
+// TestFailRetryableAfterBlankTerminalIsStale pins NULL failure_class
+// scanning in readEpoch: FailTerminal with a blank (NULL) failure_class
+// followed by FailRetryable on the same epoch must still return stale_fence.
+func TestFailRetryableAfterBlankTerminalIsStale(t *testing.T) {
+	st, ctx := openFreshStore(t)
+	runID := seedRun(t, ctx, st)
+	grant := seedAndClaim(t, ctx, st, runID, "blank-term-1", "blank-term-claim")
+	m := failRetryableMutation(grant, time.Now().UTC())
+	m.FailureTerminal = true
+	if err := st.FailTerminal(ctx, m); err != nil {
+		t.Fatalf("fail terminal: %v", err)
+	}
+	if err := st.FailRetryable(ctx, m); !isCode(err, workflowv1.CodeStaleFence) {
+		t.Fatalf("fail retryable after blank-class terminal error = %v, want stale_fence", err)
+	}
+}
+
 // TestFailRetryableConcurrentBoundaryConverges fires identical
 // FailRetryable calls concurrently on the boundary attempt: every caller
 // converges to nil (one win, the rest replay acknowledgements), no DB
@@ -274,14 +306,17 @@ func TestFailRetryableConcurrentBoundaryConverges(t *testing.T) {
 
 	const callers = 8
 	errs := make([]error, callers)
+	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range callers {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
+			<-start
 			errs[i] = st.FailRetryable(ctx, m)
 		}(i)
 	}
+	close(start)
 	wg.Wait()
 	for i, err := range errs {
 		if err != nil {
@@ -295,7 +330,14 @@ func TestFailRetryableConcurrentBoundaryConverges(t *testing.T) {
 	if got := strVal(t, claim.failureClass); got != "attempt_budget_exhausted" {
 		t.Fatalf("claim failure_class = %q, want attempt_budget_exhausted", got)
 	}
-	if item := readItemRow(t, pool, "conc-1"); item.status != "failed_terminal" {
+	item := readItemRow(t, pool, "conc-1")
+	if item.status != "failed_terminal" {
 		t.Fatalf("item status = %q, want failed_terminal", item.status)
+	}
+	if got := strVal(t, item.lastFailureClass); got != "attempt_budget_exhausted" {
+		t.Fatalf("item last_failure_class = %q, want attempt_budget_exhausted", got)
+	}
+	if item.currentFencingToken != grant.Claim.FencingToken {
+		t.Fatalf("item current_fencing_token = %d, want %d preserved", item.currentFencingToken, grant.Claim.FencingToken)
 	}
 }
