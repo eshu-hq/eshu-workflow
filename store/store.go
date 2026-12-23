@@ -25,8 +25,8 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Config carries the server-side claim policy: pacing, quotas, and the
-// degraded-mode quota floor.
+// Config carries the server-side claim policy: pacing, quotas, the
+// degraded-mode quota floor, and the retryable-failure attempt budget.
 type Config struct {
 	// Pacing configures the shared hysteresis latch. Zero disables pacing.
 	Pacing workflowv1.ClaimPacingConfig
@@ -37,6 +37,11 @@ type Config struct {
 	// per server-hour when the quota statement fails. Non-positive
 	// selects DefaultQuotaFloorGrantsPerHour.
 	QuotaFloorGrantsPerHour int
+	// ClaimMaxAttempts bounds FailRetryable requeues on one work item:
+	// at or past the budget the store dead-letters the claim and item
+	// atomically instead of requeueing. Non-positive selects
+	// workflowv1.DefaultClaimMaxAttempts.
+	ClaimMaxAttempts int
 	// Logger receives degraded-mode fail-open records. Nil discards;
 	// Configure replaces nil with a discard logger.
 	Logger *slog.Logger
@@ -56,7 +61,10 @@ type Store struct {
 	pacing workflowv1.ClaimPacingConfig
 	quotas map[string]int
 	floor  int
-	logger *slog.Logger
+	// maxClaimAttempts is the configured ClaimMaxAttempts; see
+	// claimMaxAttempts for the effective budget.
+	maxClaimAttempts int
+	logger           *slog.Logger
 
 	// Instruments records degraded-mode fail-open decisions. Nil
 	// disables counting; the command assigns a registry-backed handle,
@@ -110,12 +118,24 @@ func (s *Store) Configure(cfg Config) error {
 	}
 	s.pacing = cfg.Pacing
 	s.quotas = cfg.Quotas
+	s.maxClaimAttempts = cfg.ClaimMaxAttempts
 	s.floor = cfg.QuotaFloorGrantsPerHour
 	if s.floor <= 0 {
 		s.floor = DefaultQuotaFloorGrantsPerHour
 	}
 	s.logger = telemetry.Logger(cfg.Logger)
 	return nil
+}
+
+// claimMaxAttempts returns the effective retry budget for
+// FailRetryable dead-lettering. A non-positive configured value —
+// including stores created via Open without Configure — selects the
+// protocol default; it is never a validation error.
+func (s *Store) claimMaxAttempts() int {
+	if s.maxClaimAttempts > 0 {
+		return s.maxClaimAttempts
+	}
+	return workflowv1.DefaultClaimMaxAttempts()
 }
 
 // Close drains the database pool.

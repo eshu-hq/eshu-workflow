@@ -186,8 +186,16 @@ func (s *Store) Release(ctx context.Context, mutation workflowv1.ClaimMutation) 
 	return s.mapEmptyMutation(ctx, mutation, "release")
 }
 
-// FailRetryable ends the epoch retryable and requeues the item. Repeating a
-// fail with identical epoch arguments succeeds.
+// FailRetryable ends the epoch retryable and requeues the item behind
+// the store-side guards in failClaimRetryableQuery: blank telemetry
+// falls back to bounded values, a non-future VisibleAt takes the
+// exponential backoff floor, and an epoch at the attempt budget
+// dead-letters atomically instead of requeueing. Repeating a fail with
+// identical epoch arguments succeeds — including, narrowly, a replay
+// whose first attempt dead-lettered (see mapEmptyMutation). That
+// acknowledgement intentionally diverges from the in-tree store: this
+// plane serves an HTTP caller whose first response may be lost to an
+// ambiguous timeout, so the retry must read as applied, not fenced.
 func (s *Store) FailRetryable(ctx context.Context, mutation workflowv1.ClaimMutation) error {
 	if err := mutation.Validate(); err != nil {
 		return staleAsInvalid(err)
@@ -208,6 +216,10 @@ func (s *Store) FailRetryable(ctx context.Context, mutation workflowv1.ClaimMuta
 		mutation.FailureOperation,
 		mutation.FailureStatusCode,
 		mutation.FailureTerminal,
+		s.claimMaxAttempts(),
+		failureClassAttemptBudgetExhausted,
+		failRetryableFallbackClass,
+		failRetryableFallbackMessage,
 	)
 	if err != nil {
 		return fmt.Errorf("fail claim retryable: %w", err)
@@ -282,18 +294,22 @@ func (s *Store) Reap(
 	return claims, nil
 }
 
-// epochStatus reads the claim row a mutation just missed.
+// epochStatus reads the claim row a mutation just missed. failureClass
+// is nullable: only failed epochs stamp one, and the fail_retryable
+// replay gate must tell a store-escalated terminal epoch apart from a
+// caller-driven FailTerminal.
 type epochStatus struct {
 	found        bool
 	status       string
 	fencingToken int64
 	ownerID      string
+	failureClass *string
 }
 
 func (s *Store) readEpoch(ctx context.Context, claimID string) (epochStatus, error) {
 	var st epochStatus
-	err := s.pool.QueryRow(ctx, `SELECT status, fencing_token, owner_id
-FROM workflow_claims WHERE claim_id = $1`, claimID).Scan(&st.status, &st.fencingToken, &st.ownerID)
+	err := s.pool.QueryRow(ctx, `SELECT status, fencing_token, owner_id, failure_class
+FROM workflow_claims WHERE claim_id = $1`, claimID).Scan(&st.status, &st.fencingToken, &st.ownerID, &st.failureClass)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return epochStatus{}, nil
@@ -310,6 +326,16 @@ FROM workflow_claims WHERE claim_id = $1`, claimID).Scan(&st.status, &st.fencing
 // keeps a replayed release from acknowledging away a successor's live
 // claim: the claim row alone cannot tell a replay from a superseded epoch
 // once the item is reclaimed.
+//
+// The fail_retryable gate is one deliberate step wider than the in-tree
+// store's: an epoch this store itself escalated to failed_terminal at
+// the attempt budget (failure_class attempt_budget_exhausted) also
+// acknowledges, because the HTTP caller that lost the first response to
+// an ambiguous timeout retries the identical FailRetryable and must
+// read it as applied. The widening is narrow and fail-closed either
+// way — the item is terminal under both readings — and it accepts one
+// pinned collision: a caller-driven FailTerminal that itself used the
+// budget class also acknowledges a later FailRetryable on that epoch.
 func (s *Store) mapEmptyMutation(ctx context.Context, mutation workflowv1.ClaimMutation, op string) error {
 	epoch, err := s.readEpoch(ctx, mutation.ClaimID)
 	if err != nil {
@@ -346,6 +372,10 @@ func (s *Store) mapEmptyMutation(ctx context.Context, mutation workflowv1.ClaimM
 				}
 			case "fail_retryable":
 				if epoch.status == string(workflowv1.ClaimStatusFailedRetryable) {
+					return nil
+				}
+				if epoch.status == string(workflowv1.ClaimStatusFailedTerminal) &&
+					epoch.failureClass != nil && *epoch.failureClass == failureClassAttemptBudgetExhausted {
 					return nil
 				}
 			case "fail_terminal":
