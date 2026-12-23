@@ -72,7 +72,7 @@ sequenceDiagram
     P-->>W: work item + lease (or a pacing backoff)
     W->>P: HeartbeatClaim while it works
     alt worker stalls
-        P->>P: lease expires, reaper requeues the item
+        P->>P: lease expires, reaper requeues (or dead-letters at budget)
     else worker finishes
         W->>P: ValidateAndPinClaimForCommit
         W->>P: CommitClaimFacts (forwarded to core if configured)
@@ -86,7 +86,8 @@ sequenceDiagram
 Text version: (1) Coordinator calls `CreateRun`, then
 `EnqueueWorkItems`. (2) Worker `ClaimNext` → work item + lease (or a
 pacing backoff). (3) Worker heartbeats while working. (4a) If the
-worker stalls, the lease expires and the reaper requeues the item.
-(4b) If it finishes: `ValidateAndPinClaimForCommit`, then
+worker stalls, the lease expires and the reaper requeues the item (or
+dead-letters it to `failed_terminal` once the expired-lease budget is
+exhausted). (4b) If it finishes: `ValidateAndPinClaimForCommit`, then
 `CommitClaimFacts` (forwarded verbatim to core if configured), then
 `CompleteClaim`. (5) Core calls `ReportRunProgress` and `GetRunStatus`.

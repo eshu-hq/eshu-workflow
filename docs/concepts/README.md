@@ -3,8 +3,10 @@
 Plain-language terms first. A **collector** gathers facts (typed
 records) about a system. A **claim** is one worker taking exclusive
 ownership of one work item for a limited time — that limit is its
-**lease**. If the worker dies, the lease expires and someone else can
-claim the item. A **run** is one planned batch of work items for a collector.
+**lease**. If the worker dies, the lease expires and the reaper hands
+the item back out until its expired-lease budget is exhausted, when it
+dead-letters the item to `failed_terminal`. A **run** is one planned
+batch of work items for a collector.
 
 ## The story
 
@@ -19,10 +21,12 @@ are explicitly not part of the contract, as
 [workflowv1/doc.go](../../workflowv1/doc.go) puts it.
 
 A run becomes work items, a worker leases one item at a time and keeps
-the lease alive with heartbeats, and the reaper hands the item back
-out if the lease lapses. Before committing, the worker pins the claim
-so an expiring lease can't kill it mid-commit. That is the whole
-shape. Diagrams: [Diagrams](../diagrams/README.md).
+the lease alive with heartbeats, and if the lease lapses the reaper
+either hands the item back out (below the expired-lease budget) or
+dead-letters it to `failed_terminal` once the budget is exhausted.
+Before committing, the worker pins the claim so an expiring lease can't
+kill it mid-commit. That is the whole shape. Diagrams:
+[Diagrams](../diagrams/README.md).
 
 ## The protocol
 

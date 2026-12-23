@@ -16,7 +16,8 @@ configure it. Overview diagram:
   owns the claim. Permission decisions stay in core, enforced at the
   commit pin plus core's own admission.
 - A background reaper expires stale claims on a tick (skipping pinned
-  ones) and reconciles finished runs.
+  ones), requeueing below the expired-lease budget and dead-lettering
+  exhausted items to `failed_terminal`, and reconciles finished runs.
 - `ClaimNext` can pace workers: optional per-family and global
   pending-work limits tell a worker to back off instead of claiming
   more. They default to off; [Reference](../reference/README.md) lists
