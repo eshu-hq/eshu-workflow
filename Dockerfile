@@ -4,12 +4,12 @@
 # Workflow service image: static binaries plus CA roots, no shell. One
 # image ships both binaries; deployments override the entrypoint to run
 # the coordinator instead of the claim-plane server.
-ARG GO_VERSION=1.26.11
+ARG GO_VERSION=1.26.12
 
-# Base digests resolved 2026-10-28 via `crane digest`; re-pin with the same
+# Base digests resolved 2026-12-23 via `crane digest`; re-pin with the same
 # command when bumping either base. Digest pins keep ops-qa deploys on an
 # immutable rootfs (the ci image lane enforces every FROM is pinned).
-FROM golang:${GO_VERSION}-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS build
+FROM golang:${GO_VERSION}-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
