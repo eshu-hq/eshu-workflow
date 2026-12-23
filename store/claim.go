@@ -257,8 +257,11 @@ func (s *Store) FailTerminal(ctx context.Context, mutation workflowv1.ClaimMutat
 	return s.mapEmptyMutation(ctx, mutation, "fail_terminal")
 }
 
-// Reap expires stale active claims past asOf and requeues their work,
-// skipping claims a commit pin still covers. It returns the expired claims.
+// Reap expires stale active claims past asOf, requeueing their work
+// below the expired-lease budget and dead-lettering it at or past
+// the budget, skipping claims a commit pin still covers either way.
+// It returns each reaped claim carrying expired for a requeue or
+// failed_terminal for a dead-letter.
 func (s *Store) Reap(
 	ctx context.Context,
 	asOf time.Time,
@@ -271,7 +274,8 @@ func (s *Store) Reap(
 	if requeueDelay < 0 {
 		requeueDelay = 0
 	}
-	rows, err := s.pool.Query(ctx, reapExpiredClaimsQuery, asOf.UTC(), limit, asOf.UTC().Add(requeueDelay))
+	rows, err := s.pool.Query(ctx, reapExpiredClaimsQuery, asOf.UTC(), limit, asOf.UTC().Add(requeueDelay),
+		s.expiredLeaseMaxRequeues(), failureClassExpiredLeaseBudgetExhausted)
 	if err != nil {
 		return nil, fmt.Errorf("reap expired claims: %w", err)
 	}
@@ -296,8 +300,8 @@ func (s *Store) Reap(
 
 // epochStatus reads the claim row a mutation just missed. failureClass
 // is nullable: only failed epochs stamp one, and the fail_retryable
-// replay gate must tell a store-escalated terminal epoch apart from a
-// caller-driven FailTerminal.
+// and fail_terminal replay gates must tell a store-escalated terminal
+// epoch apart from a caller-driven FailTerminal.
 type epochStatus struct {
 	found        bool
 	status       string
@@ -336,6 +340,20 @@ FROM workflow_claims WHERE claim_id = $1`, claimID).Scan(&st.status, &st.fencing
 // way — the item is terminal under both readings — and it accepts one
 // pinned collision: a caller-driven FailTerminal that itself used the
 // budget class also acknowledges a later FailRetryable on that epoch.
+//
+// The fail_terminal gate is one deliberate step narrower than a plain
+// status check: an epoch the reaper itself escalated at the
+// expired-lease budget (failure_class
+// expired_lease_budget_exhausted) never acknowledges, so every late
+// mutation from the dead holder — heartbeat, complete, release,
+// fail-retryable, and fail-terminal alike — fences instead of reading
+// a lost race as an applied failure. Caller-driven terminals still
+// acknowledge their own replay, including one that recorded no
+// failure class (NULL). The narrowing accepts one pinned fail-closed
+// collision: a worker that itself called FailTerminal with the
+// reaper's budget class gets stale_fence on replay. That is safe
+// because the item is terminal either way; the worker never needs
+// the acknowledgement to make progress.
 func (s *Store) mapEmptyMutation(ctx context.Context, mutation workflowv1.ClaimMutation, op string) error {
 	epoch, err := s.readEpoch(ctx, mutation.ClaimID)
 	if err != nil {
@@ -379,7 +397,8 @@ func (s *Store) mapEmptyMutation(ctx context.Context, mutation workflowv1.ClaimM
 					return nil
 				}
 			case "fail_terminal":
-				if epoch.status == string(workflowv1.ClaimStatusFailedTerminal) {
+				if epoch.status == string(workflowv1.ClaimStatusFailedTerminal) &&
+					(epoch.failureClass == nil || *epoch.failureClass != failureClassExpiredLeaseBudgetExhausted) {
 					return nil
 				}
 			}

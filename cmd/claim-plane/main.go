@@ -276,7 +276,18 @@ func (r *reaper) tick(ctx context.Context, now time.Time) {
 		return
 	}
 	if len(reaped) > 0 {
-		r.logger.Info("reaped expired claims", slog.Int("count", len(reaped)))
+		expired, deadLettered := 0, 0
+		for _, claim := range reaped {
+			if claim.Status == workflowv1.ClaimStatusFailedTerminal {
+				deadLettered++
+			} else {
+				expired++
+			}
+		}
+		r.logger.Info("reaped expired claims",
+			slog.Int("count", len(reaped)),
+			slog.Int("expired", expired),
+			slog.Int("dead_lettered", deadLettered))
 	}
 	r.instruments.ObserveReap(len(reaped))
 	transitioned, err := r.store.ReconcileRuns(ctx, now)

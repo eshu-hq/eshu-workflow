@@ -26,7 +26,8 @@ import (
 var migrationFS embed.FS
 
 // Config carries the server-side claim policy: pacing, quotas, the
-// degraded-mode quota floor, and the retryable-failure attempt budget.
+// degraded-mode quota floor, the retryable-failure attempt budget,
+// and the expired-lease reap budget.
 type Config struct {
 	// Pacing configures the shared hysteresis latch. Zero disables pacing.
 	Pacing workflowv1.ClaimPacingConfig
@@ -42,6 +43,12 @@ type Config struct {
 	// atomically instead of requeueing. Non-positive selects
 	// workflowv1.DefaultClaimMaxAttempts.
 	ClaimMaxAttempts int
+	// ExpiredLeaseMaxRequeues bounds expired-lease reaps on one work
+	// item: at or past the budget the reaper dead-letters the claim
+	// and item atomically instead of requeueing. Non-positive
+	// selects workflowv1.DefaultClaimMaxAttempts. It is independent
+	// of ClaimMaxAttempts, which bounds FailRetryable requeues.
+	ExpiredLeaseMaxRequeues int
 	// Logger receives degraded-mode fail-open records. Nil discards;
 	// Configure replaces nil with a discard logger.
 	Logger *slog.Logger
@@ -64,7 +71,11 @@ type Store struct {
 	// maxClaimAttempts is the configured ClaimMaxAttempts; see
 	// claimMaxAttempts for the effective budget.
 	maxClaimAttempts int
-	logger           *slog.Logger
+	// maxExpiredLeaseRequeues is the configured
+	// ExpiredLeaseMaxRequeues; see expiredLeaseMaxRequeues for the
+	// effective budget.
+	maxExpiredLeaseRequeues int
+	logger                  *slog.Logger
 
 	// Instruments records degraded-mode fail-open decisions. Nil
 	// disables counting; the command assigns a registry-backed handle,
@@ -119,6 +130,7 @@ func (s *Store) Configure(cfg Config) error {
 	s.pacing = cfg.Pacing
 	s.quotas = cfg.Quotas
 	s.maxClaimAttempts = cfg.ClaimMaxAttempts
+	s.maxExpiredLeaseRequeues = cfg.ExpiredLeaseMaxRequeues
 	s.floor = cfg.QuotaFloorGrantsPerHour
 	if s.floor <= 0 {
 		s.floor = DefaultQuotaFloorGrantsPerHour
@@ -134,6 +146,18 @@ func (s *Store) Configure(cfg Config) error {
 func (s *Store) claimMaxAttempts() int {
 	if s.maxClaimAttempts > 0 {
 		return s.maxClaimAttempts
+	}
+	return workflowv1.DefaultClaimMaxAttempts()
+}
+
+// expiredLeaseMaxRequeues returns the effective requeue budget for
+// expired-lease reaping. A non-positive configured value —
+// including stores created via Open without Configure — selects the
+// protocol default; it is never a validation error and never reads
+// ClaimMaxAttempts.
+func (s *Store) expiredLeaseMaxRequeues() int {
+	if s.maxExpiredLeaseRequeues > 0 {
+		return s.maxExpiredLeaseRequeues
 	}
 	return workflowv1.DefaultClaimMaxAttempts()
 }
