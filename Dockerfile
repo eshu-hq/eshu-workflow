@@ -7,16 +7,16 @@
 ARG GO_VERSION=1.26.12
 
 # Base digests resolved 2026-12-23 via `crane digest`; re-pin with the same
-# command when bumping either base. Digest pins keep ops-qa deploys on an
+# command when bumping either base. Digest pins keep cluster deploys on an
 # immutable rootfs (the ci image lane enforces every FROM is pinned).
 FROM golang:${GO_VERSION}-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-# EKS nodes are linux/amd64; pin GOARCH so builds on any host (e.g. arm64
+# Target nodes are linux/amd64; pin GOARCH so builds on any host (e.g. arm64
 # dev boxes) produce a runnable binary. An unpinned build shipped an arm64
-# image that failed with "exec format error" on ops-qa (#8868).
+# image that failed with "exec format error" on amd64 nodes (#8868).
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -trimpath \
     -ldflags="-s -w" \
