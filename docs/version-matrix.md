@@ -1,8 +1,8 @@
-# Core-satellite version-pair support matrix (Refs `eshu-hq/eshu#8875`, criterion C9)
+# Core and workflow-service version compatibility
 
-Which core and satellite versions may talk to each other. The protocol
-rule is pinned by test; the pairs below are dated snapshots, honestly
-labeled, not support guarantees beyond that rule.
+Which versions of Eshu core and `eshu-workflow` may talk to each other.
+The protocol rule is pinned by test; the pairs below are dated
+snapshots, honestly labeled, not support guarantees beyond that rule.
 
 ## Protocol support
 
@@ -17,12 +17,12 @@ sends it (`client/client.go`). A new closed-enum member is a major
 protocol bump while any reader rejects unknowns (`workflowv1/doc.go`);
 `CollectorKind` stays open but never blank.
 
-Support rule: a core and a satellite build are a supported pair if and
-only if both speak the same protocol major. Today that means v1 with
-v1. No v2 exists; the day one lands, this matrix needs a v1/v2 row and
-a migration note.
+Support rule: an Eshu core build and an `eshu-workflow` build are a
+supported pair if and only if both speak the same protocol major. Today
+that means v1 with v1. No v2 exists; the day one lands, this matrix
+needs a v1/v2 row and a migration note.
 
-## Satellite releases
+## eshu-workflow releases
 
 | Tag | Commit | Date | Protocol |
 | --- | --- | --- | --- |
@@ -37,26 +37,34 @@ deploy pins use digests, never hand-typed tags.
 
 ## Dated build-pair snapshots
 
-Snapshots of what was observed where, on the date given. A snapshot is
-evidence for the cutover record, not a support promise: only the
-protocol rule above confers support.
+Snapshots of what was observed in deployments on the date given. A
+snapshot is an operational record, not a support promise: only the
+protocol rule above defines compatibility.
 
-| Observed | Satellite build | Core counterpart | Protocol | Status |
+| Observed | eshu-workflow build | Core counterpart | Protocol | Status |
 | --- | --- | --- | --- | --- |
-| 2026-11-04 | `ghcr.io/eshu-hq/eshu-workflow@sha256:e1b564af…e47a4` (tag `v0.1.1`, SLSA-attested, both satellite deployments 1/1) | In-tree pre-cutover path; claim-plane URL unset everywhere | v1 / n/a | Dark: no satellite traffic (per #8875 E1.4 digest rebind) |
+| 2026-11-04 | `ghcr.io/eshu-hq/eshu-workflow@sha256:e1b564af…e47a4` (tag `v0.1.1`, SLSA-attested, both deployments ready 1/1) | Core built-in workflow path; claim-plane URL unset everywhere | v1 / n/a | Idle: deployed but receiving no traffic |
 
-There is no production core-satellite pair in service: cutover has not
-occurred (`#9376` open, flip variable unset, removal held). The first
-serving pair will be recorded here with its date, digests, and the
-sensor comparison that accepted it.
+There is no production pairing of Eshu core and `eshu-workflow` in
+service yet: production traffic has not been switched over to the
+standalone workflow services (tracked in `eshu-hq/eshu#9376`). The first
+production pairing will be recorded here with its date, image digests,
+and verification results.
 
-## Credential and provenance notes (C9 remainder)
+## Credential and provenance notes
 
 - Artifact provenance: main and tag images carry provenance, cosign,
-  SBOM, and attestation hardening (`image-publish.yml`); the live
-  digest above was verified back to its builder run and tag via its
-  attestation (see the #8875 E1.4 comment for the full hex and run
-  link).
-- Vulnerability response: `docs/vuln-response.md`.
+  SBOM, and attestation hardening (`image-publish.yml`); the digest
+  above was verified back to its CI build run and tag via its SLSA
+  attestation (see the verification comment on `eshu-hq/eshu#8875`
+  for the full hex digest and CI build run link). Full digest:
+  `sha256:e1b564afa5f72167e3911aea7c881973c74bab123183c03d9d6af5a2d80e47a4`.
+  CI build run:
+  <https://github.com/eshu-hq/eshu-workflow/actions/runs/41332377147>
+  (`image-publish.yml@refs/tags/v0.1.1`, commit `8311ed69`).
+  Verification record:
+  <https://github.com/eshu-hq/eshu/issues/8875#issuecomment-6665073247>.
+- Vulnerability response: [docs/vuln-response.md](vuln-response.md).
 - Credentials: the service holds no credentials beyond its database
-  URL; CI uses throwaway Postgres credentials (`CONTRIBUTING.md`).
+  URL; CI uses throwaway Postgres credentials
+  ([CONTRIBUTING.md](../CONTRIBUTING.md)).

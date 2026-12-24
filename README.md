@@ -1,10 +1,10 @@
 # eshu-workflow
 
-Status: pre-release. Both services build, run, and pass their test
-suites, but no production Eshu system sends them traffic yet.
-[docs/version-matrix.md](docs/version-matrix.md) records that there's no
-production pairing of core and this service in service. Treat this repo
-as ready to exercise, not production-accepted.
+Status: pre-release services ready to exercise, not yet carrying
+production traffic. Both services build, run, and pass their test
+suites, and [docs/version-matrix.md](docs/version-matrix.md) records
+that no production pairing of Eshu core and this service is in service
+yet. Treat this repo as ready to exercise, not production-accepted.
 
 These are two small services that decide who may work on what, and when,
 for Eshu's collectors. They sit behind one versioned HTTP protocol so no
@@ -38,6 +38,30 @@ it and leases it out item by item, and core reports progress and reads
 status back. The dashed arrow stays off until you configure a core URL,
 and while it's off that one route fails closed.
 
+## How the five platform services fit together
+
+`eshu-workflow` is one of five companion services around Eshu core. It
+plans collector runs and leases work claims to standalone extension
+hosts while coordinating claim and run status with core:
+
+```mermaid
+flowchart LR
+    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(pre-release HTTP service)<br/>verifies & normalizes triggers"]
+    WH -->|"POST /api/v1/webhook/intake/*"| CORE["Eshu core<br/>(intake API, reducer,<br/>graph & built-in host)"]
+    WF["eshu-workflow<br/>(pre-release: coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(pre-release standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
+    EH -->|"commit results & complete claim"| WF
+    WF -.->|"claim & run coordination"| CORE
+    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(pre-release CLI binaries)<br/>4 short-lived scanner programs"]
+    SW -->|"stdout result pages"| CORE
+    ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
+```
+
+Scope: this is the shared cross-repository platform overview diagram,
+maintained across the five platform service repos. `workflow.v1`
+remains the pinned contract of this repository.
+
+Source: cross-repo platform overview defined in [eshu-hq/eshu-workflow#60](https://github.com/eshu-hq/eshu-workflow/issues/60) (Epic [eshu-hq/eshu#13262](https://github.com/eshu-hq/eshu/issues/13262)), verified 2026-12-23 against the five service repositories. This diagram is a high-level platform sketch; `workflow.v1` remains the pinned contract owned by this repository.
+
 ## When it fits, and when it doesn't
 
 Use this repo when you need Eshu's work-planning and claim behaviour as
@@ -62,7 +86,8 @@ CLAIMPLANE_DATABASE_URL='postgres://user:pass@localhost:5432/claimplane?sslmode=
   go run ./cmd/claim-plane
 
 # 2. Coordinator, in another shell. This turns planning fully on;
-#    leave the mode and claims flags off and it starts dark instead.
+#    leave the mode and claims flags off and it starts in standby mode
+#    (deployment mode "dark", planning disabled) instead.
 go run ./cmd/workflow-coordinator \
   --claim-plane-url http://localhost:8080 \
   --deployment-mode active --claims-enabled \

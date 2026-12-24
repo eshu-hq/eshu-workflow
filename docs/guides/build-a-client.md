@@ -27,7 +27,7 @@ HTTP. Start there instead of hand-rolling requests:
   protocol change. `CollectorKind` is the exception: open, but never blank.
 - **Pacing backoffs are normal.** `ClaimNext` may tell you to back off
   instead of granting work. Honour it.
-- **`CommitClaimFacts` can be dark.** A 500 there means the
+- **`CommitClaimFacts` may be disabled.** A 500 there means the
   pass-through isn't configured — never read it as an acknowledgement.
 - **Grants stay in core.** Heartbeat and complete check fencing only
   (proof you still own the claim). Permission decisions happen at the

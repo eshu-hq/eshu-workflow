@@ -14,7 +14,7 @@ If this page and the code ever disagree, believe the code.
 | `--listen` | none | `:8080` | Protocol listener address |
 | `--admin-listen` | none | `:8081` | Admin listener for `/healthz`, `/readyz`, and `/metrics` |
 | `--database-url` | `CLAIMPLANE_DATABASE_URL` | required | Postgres DSN for its own database. Empty is a startup error |
-| `--core-commit-url` | `CLAIMPLANE_CORE_COMMIT_URL` | unset | Core base URL for the `CommitClaimFacts` pass-through. Unset keeps that route dark |
+| `--core-commit-url` | `CLAIMPLANE_CORE_COMMIT_URL` | unset | Core base URL for the `CommitClaimFacts` pass-through. Unset keeps that route disabled |
 | `--reap-interval` | none | protocol default | How often the reaper ticks. Must be positive |
 | `--reap-limit` | none | protocol default | Claims reaped per tick. Must be positive |
 | `--requeue-delay` | none | protocol default | How long a reaped item stays hidden before it can be claimed again |
@@ -27,8 +27,8 @@ If this page and the code ever disagree, believe the code.
 | `--version` | none | off | Print `claim-plane 1` and exit |
 
 One sharp edge: a malformed non-empty `--core-commit-url` is a startup
-error, by design. The service refuses to boot half-dark on a typo,
-while an empty value simply keeps the route dark.
+error, by design. The service refuses to start partially configured on a
+typo, while an empty value simply keeps the route disabled.
 
 ## workflow-coordinator
 
@@ -36,7 +36,7 @@ while an empty value simply keeps the route dark.
 | --- | --- | --- | --- |
 | `--claim-plane-url` | `WORKFLOW_COORDINATOR_CLAIM_PLANE_URL` | required | Claim-plane base URL. Empty is a startup error |
 | `--admin-listen` | none | `:8082` | Admin listener for `/healthz`, `/readyz`, and `/metrics` |
-| `--deployment-mode` | none | `dark` | `dark` or `active`; see [Operate it](../guides/operate-it.md) |
+| `--deployment-mode` | none | `dark` | `dark` (standby, planning disabled) or `active` (planning enabled); see [Operate it](../guides/operate-it.md) |
 | `--claims-enabled` | none | `false` | Plan and admit work in active mode |
 | `--instances-file` | none | none | JSON file of desired collector instances. No file means an empty set |
 | `--reconcile-interval` | none | `0` picks the built-in default | Instance reconciliation interval |
