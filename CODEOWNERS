@@ -5,10 +5,10 @@
 # review routing distinguishes the three responsibilities instead of
 # leaving them implicit.
 #
-# Production target: the owner-designated QA EKS environment (ops-qa).
-# Deployment configuration source: boatsgroup/iac-eks-eshu (a separate
-# repo under devops ownership). Nothing in this repo deploys; a Satellite
-# change here reaches ops-qa only through a reviewed pin roll there.
+# Deployment target: operator-managed Kubernetes clusters.
+# Deployment manifests live in a separate GitOps repository. Nothing in this
+# repo deploys; changes here reach a cluster only through a reviewed image pin
+# roll in the deployment repository.
 #
 # The split below mirrors the workflow.v1 plane declaration
 # (workflowv1/doc.go): the claim plane (collectors claim, heartbeat,
@@ -37,7 +37,7 @@
 /client/ @linuxdynasty
 /internal/ @linuxdynasty
 
-# Release and supply chain: what ops-qa pins and what feeds it.
+# Release and supply chain: published digests and the workflows that feed them.
 # image-publish.yml publishes ghcr.io/eshu-hq/eshu-workflow on main and
 # version-tag pushes; Dependabot proposes the grouped weekly bumps.
 /Dockerfile @linuxdynasty

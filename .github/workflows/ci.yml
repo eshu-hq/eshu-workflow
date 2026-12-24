@@ -25,7 +25,7 @@
 # - image: image-tag/image-context build ./Dockerfile without pushing;
 #   image-command re-proves every Dockerfile FROM is digest-pinned.
 #   Publication to ghcr.io lives in image-publish.yml, which runs on push to
-#   main and tags the immutable digest ops-qa deploys pin.
+#   main and tags the immutable digest deployments pin.
 #
 # Accepted deltas of the move (documented, not silent):
 # - The `git diff --check` step of the old lint job is gone (the reusable
@@ -180,7 +180,7 @@ jobs:
       image-context: .
       # The build is never pushed, so there is no fresh RepoDigest to
       # compare against here. This proves the next best thing: every
-      # Dockerfile base is digest-pinned (no floating tags), so ops-qa
+      # Dockerfile base is digest-pinned (no floating tags), so cluster
       # deploys pin an immutable rootfs.
       image-command: |
         set -euo pipefail
