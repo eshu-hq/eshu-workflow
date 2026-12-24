@@ -57,7 +57,13 @@ and verification results.
   SBOM, and attestation hardening (`image-publish.yml`); the digest
   above was verified back to its CI build run and tag via its SLSA
   attestation (see the verification comment on `eshu-hq/eshu#8875`
-  for the full hex digest and CI build run link).
+  for the full hex digest and CI build run link). Full digest:
+  `sha256:e1b564afa5f72167e3911aea7c881973c74bab123183c03d9d6af5a2d80e47a4`.
+  CI build run:
+  <https://github.com/eshu-hq/eshu-workflow/actions/runs/41332377147>
+  (`image-publish.yml@refs/tags/v0.1.1`, commit `8311ed69`).
+  Verification record:
+  <https://github.com/eshu-hq/eshu/issues/8875#issuecomment-6665073247>.
 - Vulnerability response: [docs/vuln-response.md](vuln-response.md).
 - Credentials: the service holds no credentials beyond its database
   URL; CI uses throwaway Postgres credentials

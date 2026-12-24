@@ -60,6 +60,8 @@ Scope: this is the shared cross-repository platform overview diagram,
 maintained across the five platform service repos. `workflow.v1`
 remains the pinned contract of this repository.
 
+Source: cross-repo platform overview defined in [eshu-hq/eshu-workflow#60](https://github.com/eshu-hq/eshu-workflow/issues/60) (Epic [eshu-hq/eshu#13262](https://github.com/eshu-hq/eshu/issues/13262)), verified 2026-12-23 against the five service repositories. This diagram is a high-level platform sketch; `workflow.v1` remains the pinned contract owned by this repository.
+
 ## When it fits, and when it doesn't
 
 Use this repo when you need Eshu's work-planning and claim behaviour as
