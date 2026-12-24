@@ -65,9 +65,11 @@ Each binary serves `/healthz`, `/readyz`, and `/metrics`
   validation; bad instance entries fail with the entry's index.
 - **Coordinator not-ready:** it's telling you the claim-plane isn't
   answering. Check the claim-plane and its `/readyz` first.
-- **`CommitClaimFacts` returns 500:** the forwarding route is disabled
-  (unconfigured), not a core outage. Set `--core-commit-url` if you
-  want the pass-through.
+- **`CommitClaimFacts` returns 500:** check the claim-plane log first.
+  A `core commit target is not configured` line means the forwarding
+  route is unconfigured (`--core-commit-url` unset) — set it if you
+  want the pass-through. A 500 without that line is a core transport
+  failure: check core reachability and TLS/auth, not just the flag.
 - **Work looks double-queued:** that can be real today. The
   duplicate-plan guard compares whole target sets only, so partially
   overlapping sets can queue items twice — documented in

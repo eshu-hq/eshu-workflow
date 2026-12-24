@@ -56,6 +56,10 @@ flowchart LR
     ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
 
+Scope: this is the shared cross-repository platform overview diagram,
+maintained across the five platform service repos. `workflow.v1`
+remains the pinned contract of this repository.
+
 ## When it fits, and when it doesn't
 
 Use this repo when you need Eshu's work-planning and claim behaviour as

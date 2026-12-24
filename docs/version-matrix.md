@@ -56,7 +56,8 @@ and verification results.
 - Artifact provenance: main and tag images carry provenance, cosign,
   SBOM, and attestation hardening (`image-publish.yml`); the digest
   above was verified back to its CI build run and tag via its SLSA
-  attestation (recorded in `eshu-hq/eshu#8875`).
+  attestation (see the verification comment on `eshu-hq/eshu#8875`
+  for the full hex digest and CI build run link).
 - Vulnerability response: [docs/vuln-response.md](vuln-response.md).
 - Credentials: the service holds no credentials beyond its database
   URL; CI uses throwaway Postgres credentials

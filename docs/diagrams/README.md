@@ -23,6 +23,10 @@ flowchart LR
     ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
 
+Scope: this is the shared cross-repository platform overview diagram,
+maintained across the five platform service repos. `workflow.v1`
+remains the pinned contract of this repository.
+
 Text version: External providers send signed webhooks to `eshu-webhook`,
 which verifies and normalizes triggers and posts them to Eshu core
 (`/api/v1/webhook/intake/*`). `eshu-workflow` (coordinator and
