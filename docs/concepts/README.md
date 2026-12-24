@@ -33,8 +33,8 @@ defined in `RouteTable` in
 
 | Group | Routes | What they're for |
 | --- | --- | --- |
-| Claim (9) | `ClaimNext`, `CheckClaimPacing`, `HeartbeatClaim`, `CompleteClaim`, `ReleaseClaim`, `FailClaimRetryable`, `FailClaimTerminal`, `ValidateAndPinClaimForCommit`, `CommitClaimFacts` | Lease work out and settle it. The pin stops an expiring lease from killing a claim mid-commit. `CommitClaimFacts` is a byte-verbatim pass-through to core, dark unless configured. |
-| Control (6) | `CreateRun`, `EnqueueWorkItems`, `ReconcileCollectorInstances`, `UpsertCompletenessStates`, `ReconcileWorkflowRuns`, `ReapExpiredClaims` | The coordinator's seams for creating and maintaining work. |
+| Claim (9) | `ClaimNext`, `CheckClaimPacing`, `HeartbeatClaim`, `CompleteClaim`, `ReleaseClaim`, `FailClaimRetryable`, `FailClaimTerminal`, `ValidateAndPinClaimForCommit`, `CommitClaimFacts` | Lease work out and settle it. The pin stops an expiring lease from killing a claim mid-commit. `CommitClaimFacts` is a byte-verbatim pass-through to core, disabled unless configured. |
+| Control (6) | `CreateRun`, `EnqueueWorkItems`, `ReconcileCollectorInstances`, `UpsertCompletenessStates`, `ReconcileWorkflowRuns`, `ReapExpiredClaims` | The coordinator's routes for creating and maintaining work. |
 | Report (1) | `ReportRunProgress` | Core pushes run progress the service may no longer read from core tables. |
 | Read (5) | `GetRunStatus`, `ListRuns`, `GetRunCompleteness`, `ListCollectorInstances`, `QueueDepthSnapshot` | Status reads that replace direct table access. |
 
@@ -44,7 +44,8 @@ defined in `RouteTable` in
   service, and don't import Eshu core internals here. A test enforces it.
 - **Closed enums reject unknowns** — adding one is a major protocol
   change. `CollectorKind` stays open but never blank.
-- **Grants stay core-owned.** Heartbeat/complete check fencing only;
-  permission decisions happen at the commit pin plus core admission.
+- **Grants stay core-owned.** Heartbeat and complete check claim
+  ownership (fencing) only; permission decisions happen at the commit
+  pin plus core admission.
 - **Pre-release.** Both services build, run, and pass their suites, but
   there's no production pairing yet ([version matrix](../version-matrix.md)).

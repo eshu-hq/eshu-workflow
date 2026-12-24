@@ -4,7 +4,8 @@ Welcome. This repo ships two small services — `claim-plane` (stateful,
 owns claim state in its own Postgres) and `workflow-coordinator`
 (stateless planner) — behind one versioned HTTP protocol, `workflow.v1`.
 Start with [Getting started](getting-started/README.md) to run both
-locally. Status: pre-release, no production pairing yet.
+locally. Status: pre-release services ready to exercise, not yet
+carrying production traffic.
 
 ## Start here
 

@@ -5,8 +5,9 @@
 Accepted. Recorded in [workflowv1/doc.go](../../workflowv1/doc.go)
 ("Shared physical tables are not part of this contract") and in
 [AGENTS.md](../../AGENTS.md) ("No shared tables: every cross-service
-read or write travels through a `workflowv1` route"). Cutover issue:
-`eshu-hq/eshu#8875` (part of `#6707`).
+read or write travels through a `workflowv1` route"). Tracking issue for
+moving workflow coordination out of Eshu core: `eshu-hq/eshu#8875`
+(part of `eshu-hq/eshu#6707`).
 
 ## Context
 

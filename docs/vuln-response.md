@@ -1,4 +1,4 @@
-# Satellite vulnerability response (Refs `eshu-hq/eshu#8875`, criterion C9)
+# Vulnerability response
 
 How a vulnerability in `eshu-workflow` is found, who owns it, and what
 blocks what. Every mechanism below exists in CI today; where no process
@@ -46,9 +46,9 @@ Lane bodies live in the pinned `eshu-hq/.github` reusable
   and the artifact.
 - No calendar SLA is declared anywhere for this repo. Response is
   driven by the gates above (blocking `govulncheck` on the merge path,
-  weekly scans otherwise), not by a clock. If C9 is read as requiring
-  a stated timeline, that timeline is an open owner decision, not
-  something this runbook can set.
+  weekly scans otherwise), not by a clock. Setting a formal
+  response-time SLA is an open maintainer decision, not something this
+  runbook sets.
 
 ## Reporting and ownership
 

@@ -1,6 +1,6 @@
 # Getting started with eshu-workflow
 
-You'll need Go 1.26.10 and a Postgres database the claim-plane can
+You'll need Go 1.26.12 and a Postgres database the claim-plane can
 own. It runs its own fresh-install migrations from `store/migrations`
 at startup, so you don't run migrations by hand.
 
@@ -16,7 +16,8 @@ CLAIMPLANE_DATABASE_URL='postgres://user:pass@localhost:5432/claimplane?sslmode=
 ## 2. Start the coordinator
 
 In another shell. This turns planning fully on; leave the mode and
-claims flags off and it starts dark instead (see
+claims flags off and it starts in standby mode (`--deployment-mode dark`,
+planning disabled) instead (see
 [Operate it](../guides/operate-it.md) — off by default is on purpose).
 
 ```sh

@@ -28,13 +28,14 @@ Two switches must both be on before the coordinator plans any work,
 and both default to off. Check here first when a fresh deployment
 looks idle.
 
-- **Deployment mode** defaults to `dark`: the coordinator reconciles
-  instance state but plans nothing, admits nothing, and doesn't reap.
-  `--deployment-mode active` turns on run reconciliation and the reap loop.
+- **Deployment mode** defaults to `dark` (standby, planning disabled):
+  the coordinator reconciles instance state but plans nothing, admits
+  nothing, and doesn't reap. `--deployment-mode active` turns on run
+  reconciliation and the reap loop.
 - **Claims** default to disabled on top of that. Even in active mode,
   planning and admission need `--claims-enabled`, and then only for an
   instance that is itself `enabled` with `claims_enabled: true`.
-- **`CommitClaimFacts`** on the claim-plane stays dark until
+- **`CommitClaimFacts`** on the claim-plane stays disabled until
   `--core-commit-url` (or `CLAIMPLANE_CORE_COMMIT_URL`) names core.
   While unset, that route fails with a 500 that is never a success
   acknowledgement. A malformed non-empty URL is a startup error instead.
@@ -64,8 +65,9 @@ Each binary serves `/healthz`, `/readyz`, and `/metrics`
   validation; bad instance entries fail with the entry's index.
 - **Coordinator not-ready:** it's telling you the claim-plane isn't
   answering. Check the claim-plane and its `/readyz` first.
-- **`CommitClaimFacts` returns 500:** the route is dark, not a core
-  outage. Set `--core-commit-url` if you want the pass-through.
+- **`CommitClaimFacts` returns 500:** the forwarding route is disabled
+  (unconfigured), not a core outage. Set `--core-commit-url` if you
+  want the pass-through.
 - **Work looks double-queued:** that can be real today. The
   duplicate-plan guard compares whole target sets only, so partially
   overlapping sets can queue items twice — documented in
