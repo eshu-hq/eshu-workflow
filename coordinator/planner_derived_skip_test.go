@@ -251,11 +251,11 @@ func TestServiceSkipsDiscoveryAndComponentActivationConfigs(t *testing.T) {
 
 	t.Run("unregistered non-activation instances still fail closed", func(t *testing.T) {
 		badConfigs := map[string]string{
-			"static targets":             `{"targets":[{"scope_id":"cloudflare:acct-1"}]}`,
-			"wrong schema_version":       `{"schema_version":"eshu.component.instance.v2","component_id":"collector-cloudflare"}`,
-			"non-string schema_version":  `{"schema_version":123}`,
-			"non-canonical schema key":   `{"Schema_Version":"eshu.component.instance.v1"}`,
-			"malformed json":             `{"schema_version":`,
+			"static targets":            `{"targets":[{"scope_id":"cloudflare:acct-1"}]}`,
+			"wrong schema_version":      `{"schema_version":"eshu.component.instance.v2","component_id":"collector-cloudflare"}`,
+			"non-string schema_version": `{"schema_version":123}`,
+			"non-canonical schema key":  `{"Schema_Version":"eshu.component.instance.v1"}`,
+			"malformed json":            `{"schema_version":`,
 		}
 		for caseName, cfg := range badConfigs {
 			t.Run(caseName, func(t *testing.T) {
