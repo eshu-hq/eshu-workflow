@@ -262,7 +262,7 @@ func (s Service) planFamily(
 	if !ok || planner == nil {
 		return fmt.Errorf("reconcile family %q: no planner registered", family)
 	}
-	targets, err := instanceTargets(instance.Configuration)
+	targets, err := instanceTargetsFor(instance.CollectorKind, instance.Configuration)
 	if err != nil {
 		return fmt.Errorf("reconcile family %q instance %q: %w", family, instance.InstanceID, err)
 	}
