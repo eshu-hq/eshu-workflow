@@ -156,6 +156,38 @@ func TestServiceSkipsDiscoveryAndComponentActivationConfigs(t *testing.T) {
 			ClaimsEnabled: true,
 			Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"eshu.scanner.go-reachability","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"},"component_config":{"derive_from_go_modules":{"enabled":true}}}`,
 		},
+		"cloudflare open-kind activation config": {
+			InstanceID:    "cloudflare-cx-ops-qa",
+			CollectorKind: "cloudflare",
+			Mode:          workflowv1.CollectorModeScheduled,
+			Enabled:       true,
+			ClaimsEnabled: true,
+			Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"collector-cloudflare","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"}}`,
+		},
+		"documentation open-kind activation config": {
+			InstanceID:    "ocr-cx-qa",
+			CollectorKind: "documentation",
+			Mode:          workflowv1.CollectorModeScheduled,
+			Enabled:       true,
+			ClaimsEnabled: true,
+			Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"dev.eshu.collector.document_import","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"}}`,
+		},
+		"kubernetes_live open-kind activation config": {
+			InstanceID:    "k8s-live-cx-ops-qa",
+			CollectorKind: "kubernetes_live",
+			Mode:          workflowv1.CollectorModeScheduled,
+			Enabled:       true,
+			ClaimsEnabled: true,
+			Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"dev.eshu.collector.kubernetes-live","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"}}`,
+		},
+		"future custom open-kind activation config": {
+			InstanceID:    "custom-cx-1",
+			CollectorKind: "custom_extension_family",
+			Mode:          workflowv1.CollectorModeScheduled,
+			Enabled:       true,
+			ClaimsEnabled: true,
+			Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"dev.example.collector.custom","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"}}`,
+		},
 	}
 
 	for name, inst := range cases {
@@ -177,4 +209,74 @@ func TestServiceSkipsDiscoveryAndComponentActivationConfigs(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("open-kind activation alongside static family reconciles both and plans only static", func(t *testing.T) {
+		plane := newFakePlane()
+		svc := coordinator.Service{
+			Config: activeConfig(
+				workflowv1.DesiredCollectorInstance{
+					InstanceID:    "cloudflare-cx-ops-qa",
+					CollectorKind: "cloudflare",
+					Mode:          workflowv1.CollectorModeScheduled,
+					Enabled:       true,
+					ClaimsEnabled: true,
+					Configuration: `{"schema_version":"eshu.component.instance.v1","component_id":"collector-cloudflare","component_version":"0.1.0","manifest_digest":"sha256:abc","config_handle":"cfg-1","runtime":{"sdk_protocol":"v1alpha3","adapter":"process"}}`,
+				},
+				schedulableInstance("jira-primary", "jira"),
+			),
+			Plane:    plane,
+			Planners: coordinator.DefaultRegistry(),
+			Clock:    func() time.Time { return now },
+		}
+		if err := svc.Reconcile(context.Background()); err != nil {
+			t.Fatalf("reconcile: %v", err)
+		}
+		plane.mu.Lock()
+		defer plane.mu.Unlock()
+		if _, ok := plane.instances["cloudflare-cx-ops-qa"]; !ok {
+			t.Fatal("expected cloudflare-cx-ops-qa to be durably reconciled into plane instances")
+		}
+		if _, ok := plane.instances["jira-primary"]; !ok {
+			t.Fatal("expected jira-primary to be durably reconciled into plane instances")
+		}
+		if len(plane.runs) != 1 || plane.inserted != 2 {
+			t.Fatalf("mixed reconcile admitted runs=%d inserted=%d, want 1 and 2", len(plane.runs), plane.inserted)
+		}
+		for _, run := range plane.runs {
+			if run.RequestedCollector != "jira-primary" {
+				t.Fatalf("admitted run collector = %q, want jira-primary", run.RequestedCollector)
+			}
+		}
+	})
+
+	t.Run("unregistered non-activation instances still fail closed", func(t *testing.T) {
+		badConfigs := map[string]string{
+			"static targets":            `{"targets":[{"scope_id":"cloudflare:acct-1"}]}`,
+			"wrong schema_version":      `{"schema_version":"eshu.component.instance.v2","component_id":"collector-cloudflare"}`,
+			"non-string schema_version": `{"schema_version":123}`,
+			"non-canonical schema key":  `{"Schema_Version":"eshu.component.instance.v1"}`,
+			"malformed json":            `{"schema_version":`,
+		}
+		for caseName, cfg := range badConfigs {
+			t.Run(caseName, func(t *testing.T) {
+				plane := newFakePlane()
+				svc := coordinator.Service{
+					Config: activeConfig(workflowv1.DesiredCollectorInstance{
+						InstanceID:    "cloudflare-bad",
+						CollectorKind: "cloudflare",
+						Mode:          workflowv1.CollectorModeScheduled,
+						Enabled:       true,
+						ClaimsEnabled: true,
+						Configuration: cfg,
+					}),
+					Plane:    plane,
+					Planners: coordinator.DefaultRegistry(),
+					Clock:    func() time.Time { return now },
+				}
+				if err := svc.Reconcile(context.Background()); err == nil {
+					t.Fatalf("%s reconciled clean, want unregistered-family error", caseName)
+				}
+			})
+		}
+	})
 }
