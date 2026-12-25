@@ -36,7 +36,7 @@ func TestPinRecordsCommitLatency(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	defer httpSrv.Close()
 	resp := post(t, httpSrv, path, body)
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("pin status = %d, want 200", resp.StatusCode)
 	}
@@ -55,7 +55,7 @@ func TestPinRecordsCommitLatency(t *testing.T) {
 	httpSrv2 := httptest.NewServer(srv2.Handler())
 	defer httpSrv2.Close()
 	resp = post(t, httpSrv2, path, body)
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("stale pin status = %d, want 409", resp.StatusCode)
 	}

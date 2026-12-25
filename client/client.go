@@ -50,7 +50,7 @@ func New(baseURL string) (*Client, error) {
 // call posts one operation body and decodes the success value. Wire error
 // envelopes surface as *workflowv1.ProtocolError so callers switch on the
 // code: a stale fence re-claims, never retries the same mutation.
-func (c *Client) call(ctx context.Context, op workflowv1.Operation, body, out any) error {
+func (c *Client) call(ctx context.Context, op workflowv1.Operation, body, out any) (retErr error) {
 	route, ok := workflowv1.RouteFor(op)
 	if !ok {
 		return fmt.Errorf("operation %q has no protocol route", op)
@@ -69,7 +69,11 @@ func (c *Client) call(ctx context.Context, op workflowv1.Operation, body, out an
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if cerr := resp.Body.Close(); cerr != nil && retErr == nil {
+			retErr = fmt.Errorf("close %s response body: %w", op, cerr)
+		}
+	}()
 	if resp.StatusCode != http.StatusOK {
 		var envelope workflowv1.ErrorEnvelope
 		if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {

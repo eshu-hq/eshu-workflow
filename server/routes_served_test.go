@@ -114,7 +114,7 @@ func TestAllRoutesAreServed(t *testing.T) {
 			t.Fatalf("no test body for %s", route.Operation)
 		}
 		resp := post(t, srv, route.Path, body)
-		resp.Body.Close()
+		closeBody(t, resp)
 		// Every valid body here must answer exactly 200: idle and paced
 		// shapes have their own tests, so no other status is valid on
 		// this path.

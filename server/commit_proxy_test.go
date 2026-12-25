@@ -4,6 +4,7 @@
 package server_test
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -94,10 +95,13 @@ func commitBodyForTest(now string, result string) string {
 
 func readAllForTest(t *testing.T, resp *http.Response) (int, string) {
 	t.Helper()
-	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
+	cerr := resp.Body.Close()
 	if err != nil {
 		t.Fatalf("read body: %v", err)
+	}
+	if cerr != nil {
+		t.Fatalf("close body: %v", cerr)
 	}
 	return resp.StatusCode, string(raw)
 }
@@ -426,5 +430,63 @@ func TestCommitClaimFactsDefaultsContentTypeWhenCoreOmitsIt(t *testing.T) {
 	}
 	if body != "" {
 		t.Fatalf("body = %q, want empty (core sent nothing)", body)
+	}
+}
+
+// closeErrReadCloser serves a readable core body whose close always
+// fails, so the test can prove the proxy checks the close error (and
+// logs it) instead of discarding it the way a bare deferred Close did.
+type closeErrReadCloser struct {
+	io.Reader
+	err error
+}
+
+func (b closeErrReadCloser) Close() error { return b.err }
+
+// closeErrCoreTransport answers the forwarded commit with a valid ack
+// carried on a closeErrReadCloser.
+type closeErrCoreTransport struct {
+	err error
+}
+
+func (tr closeErrCoreTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if _, err := io.Copy(io.Discard, req.Body); err != nil {
+		return nil, err
+	}
+	if err := req.Body.Close(); err != nil {
+		return nil, err
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       closeErrReadCloser{Reader: strings.NewReader(`{"ok":true}`), err: tr.err},
+		Request:    req,
+	}, nil
+}
+
+// TestCommitClaimFactsCoreBodyCloseErrorKeepsAnswer requires a core
+// body that copies cleanly but fails to close to keep core's answer:
+// the failure is logged server-side and never rewrites an ack that
+// already crossed the wire.
+func TestCommitClaimFactsCoreBodyCloseErrorKeepsAnswer(t *testing.T) {
+	st := &fakeStore{}
+	srv, err := server.New(st, nil)
+	if err != nil {
+		t.Fatalf("server.New: %v", err)
+	}
+	srv.SetCommitForwarder("http://core.test",
+		&http.Client{Transport: closeErrCoreTransport{err: errors.New("close boom")}})
+	httpSrv := httptest.NewServer(srv.Handler())
+	defer httpSrv.Close()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano)
+	resp := post(t, httpSrv, "/workflow.v1/CommitClaimFacts",
+		commitBodyForTest(now, `{"fact_rows":[]}`))
+	status, body := readAllForTest(t, resp)
+	if status != http.StatusOK {
+		t.Fatalf("status %d, want 200 (close error must not rewrite the ack)", status)
+	}
+	if body != `{"ok":true}` {
+		t.Fatalf("body = %q, want core ack verbatim", body)
 	}
 }

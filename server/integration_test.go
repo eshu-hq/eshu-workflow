@@ -90,7 +90,7 @@ func call(t *testing.T, srv *httptest.Server, path string, reqBody, respBody any
 	if err != nil {
 		t.Fatalf("do %s: %v", path, err)
 	}
-	defer resp.Body.Close()
+	defer closeBody(t, resp)
 	if respBody != nil && resp.StatusCode == http.StatusOK {
 		if err := json.NewDecoder(resp.Body).Decode(respBody); err != nil {
 			t.Fatalf("decode %s: %v", path, err)

@@ -149,7 +149,7 @@ func TestUnknownInstanceIdleLogsAndCounts(t *testing.T) {
 	defer httpSrv.Close()
 
 	resp := post(t, httpSrv, "/workflow.v1/ClaimNext", ghostClaimBody(t, now, nil))
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("ghost claim status = %d, want 404", resp.StatusCode)
 	}
