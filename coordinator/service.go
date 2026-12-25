@@ -257,6 +257,9 @@ func (s Service) planFamily(
 	instance workflowv1.CollectorInstance,
 	observedAt time.Time,
 ) error {
+	if isComponentActivationConfig(instance.Configuration) {
+		return nil
+	}
 	family := string(instance.CollectorKind)
 	planner, ok := s.Planners.Lookup(instance.CollectorKind)
 	if !ok || planner == nil {

@@ -215,6 +215,36 @@ func defaultID(prefix, value, scope string) string {
 	return prefix + "-" + scope
 }
 
+// componentActivationSchema is the canonical schema_version stamped onto
+// core-owned component-extension activation documents by eshu's component
+// registry readback (go/internal/coordinator/component/activation).
+const componentActivationSchema = "eshu.component.instance.v1"
+
+// isComponentActivationConfig reports whether configuration is a core-owned
+// component-extension activation document. Core's derived-planner owns
+// activation planning across all collector kinds, including open extension
+// kinds (such as cloudflare, documentation, and kubernetes_live) that do not
+// have a static TargetPlanner registration in the satellite coordinator.
+func isComponentActivationConfig(configuration string) bool {
+	trimmed := strings.TrimSpace(configuration)
+	if trimmed == "" || trimmed == "{}" {
+		return false
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(trimmed), &fields); err != nil {
+		return false
+	}
+	rawSchema, ok := fields["schema_version"]
+	if !ok {
+		return false
+	}
+	var schema string
+	if err := json.Unmarshal(rawSchema, &schema); err != nil {
+		return false
+	}
+	return strings.TrimSpace(schema) == componentActivationSchema
+}
+
 // instanceTargetsFor parses the declared target list from an instance
 // configuration document. A missing or empty list plans nothing; a
 // malformed document fails the family so the operator sees it.
