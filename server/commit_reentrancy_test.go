@@ -55,7 +55,9 @@ func TestCommitClaimFactsDoesNotBlockClaimPlane(t *testing.T) {
 			return
 		}
 		status := hbResp.StatusCode
-		hbResp.Body.Close()
+		if err := hbResp.Body.Close(); err != nil {
+			status = -1
+		}
 		callbackDone <- status
 		<-release
 		writer.Header().Set("Content-Type", "application/json")
@@ -83,7 +85,9 @@ func TestCommitClaimFactsDoesNotBlockClaimPlane(t *testing.T) {
 			if resp, err := http.DefaultClient.Do(req); err == nil {
 				status = resp.StatusCode
 				_, _ = io.Copy(io.Discard, resp.Body)
-				resp.Body.Close()
+				if err := resp.Body.Close(); err != nil {
+					status = -1
+				}
 			}
 		}
 		commitDone <- status
@@ -100,7 +104,7 @@ func TestCommitClaimFactsDoesNotBlockClaimPlane(t *testing.T) {
 		`{"work_item_id":"item-1","claim_id":"c-1","fencing_token":1,`+
 			`"owner_id":"o-1","observed_at":%q,"lease_duration_ns":60000000000}`,
 		time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano)))
-	hbResp.Body.Close()
+	closeBody(t, hbResp)
 	if hbResp.StatusCode != http.StatusOK {
 		t.Fatalf("heartbeat during blocked commit: status %d, want 200", hbResp.StatusCode)
 	}

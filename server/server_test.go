@@ -256,9 +256,19 @@ func post(t *testing.T, srv *httptest.Server, path, body string) *http.Response 
 	return resp
 }
 
+// closeBody closes one test response body and reports a close error on
+// the test instead of discarding it. Errorf (not Fatalf) keeps it safe
+// to defer: the failure records while the rest of the test still runs.
+func closeBody(t *testing.T, resp *http.Response) {
+	t.Helper()
+	if err := resp.Body.Close(); err != nil {
+		t.Errorf("close response body: %v", err)
+	}
+}
+
 func decodeEnvelope(t *testing.T, resp *http.Response) workflowv1.ErrorEnvelope {
 	t.Helper()
-	defer resp.Body.Close()
+	defer closeBody(t, resp)
 	var envelope workflowv1.ErrorEnvelope
 	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
 		t.Fatalf("decode envelope: %v", err)
@@ -348,7 +358,7 @@ func TestPacedClaimCarriesDeferral(t *testing.T) {
 	resp := post(t, srv, "/workflow.v1/ClaimNext",
 		fmt.Sprintf(`{"selector":{"collector_kind":"jira","collector_instance_id":"i-1","owner_id":"o-1","claim_id":"c-1"},"observed_at":%q,"lease_ttl_ns":60000000000}`,
 			time.Now().UTC().Truncate(time.Second).Format(time.RFC3339Nano)))
-	defer resp.Body.Close()
+	defer closeBody(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("paced claim status = %d, want 200", resp.StatusCode)
 	}
@@ -396,7 +406,7 @@ func TestReadRoutesServeBodies(t *testing.T) {
 	for _, tc := range cases {
 		resp := post(t, srv, tc.path, tc.body)
 		func() {
-			defer resp.Body.Close()
+			defer closeBody(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("POST %s status = %d, want 200", tc.path, resp.StatusCode)
 			}
@@ -437,7 +447,7 @@ func TestWrongMethodRejected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("do: %v", err)
 	}
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode == http.StatusOK {
 		t.Fatalf("GET claimed a 200 on a POST-only route")
 	}

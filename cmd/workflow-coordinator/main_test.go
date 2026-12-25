@@ -107,6 +107,22 @@ func TestRunMainVersionPrintsAndExitsZero(t *testing.T) {
 	}
 }
 
+// TestRunMainVersionWriteFailureExitsOne requires a stdout that refuses
+// the version line to fail the process instead of silently exiting 0:
+// a --version that printed nothing is not a success.
+func TestRunMainVersionWriteFailureExitsOne(t *testing.T) {
+	out, err := os.CreateTemp(t.TempDir(), "version-*.txt")
+	if err != nil {
+		t.Fatalf("temp version output: %v", err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatalf("close temp output: %v", err)
+	}
+	if code := runMain([]string{"--version"}, out); code != 1 {
+		t.Fatalf("runMain --version with closed stdout = %d, want 1", code)
+	}
+}
+
 func TestRunMainBadFlagExitsTwo(t *testing.T) {
 	out, err := os.CreateTemp(t.TempDir(), "usage-*.txt")
 	if err != nil {

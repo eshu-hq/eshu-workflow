@@ -64,7 +64,12 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 		srv.fail(inv, operation, err)
 		return
 	}
-	defer coreResp.Body.Close()
+	defer func() {
+		if err := coreResp.Body.Close(); err != nil {
+			srv.logger.Error("close core commit response",
+				slog.String("operation", operation), slog.String("error", err.Error()))
+		}
+	}()
 	if coreResp.StatusCode == http.StatusOK {
 		srv.Instruments.ObserveMutation(operation, "ok")
 	} else {

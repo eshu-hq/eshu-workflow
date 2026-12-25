@@ -329,7 +329,10 @@ func runMain(args []string, stdout *os.File) int {
 		return 2
 	}
 	if opts.showVersion {
-		fmt.Fprintf(stdout, "claim-plane %d\n", workflowv1.ProtocolVersion)
+		if _, err := fmt.Fprintf(stdout, "claim-plane %d\n", workflowv1.ProtocolVersion); err != nil {
+			logger.Error("print version", slog.String("error", err.Error()))
+			return 1
+		}
 		return 0
 	}
 	if err := run(context.Background(), logger, opts); err != nil {

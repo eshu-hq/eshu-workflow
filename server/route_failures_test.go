@@ -293,7 +293,7 @@ func TestClaimNextRecordsOutcomeAndDegradedTelemetry(t *testing.T) {
 			defer httpSrv.Close()
 
 			resp := post(t, httpSrv, pathFor(t, workflowv1.OpClaimNext), claimBody)
-			resp.Body.Close()
+			closeBody(t, resp)
 			if resp.StatusCode != tc.status {
 				t.Fatalf("status = %d, want %d", resp.StatusCode, tc.status)
 			}
@@ -336,7 +336,7 @@ func TestPinRecordsOutcomeTelemetry(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	defer httpSrv.Close()
 	resp := post(t, httpSrv, pathFor(t, workflowv1.OpValidateAndPinClaimForCommit), body)
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("pin status = %d, want 200", resp.StatusCode)
 	}
@@ -354,7 +354,7 @@ func TestPinRecordsOutcomeTelemetry(t *testing.T) {
 	httpSrv2 := httptest.NewServer(srv2.Handler())
 	defer httpSrv2.Close()
 	resp = post(t, httpSrv2, pathFor(t, workflowv1.OpValidateAndPinClaimForCommit), body)
-	resp.Body.Close()
+	closeBody(t, resp)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("stale pin status = %d, want 409", resp.StatusCode)
 	}

@@ -29,7 +29,7 @@ func TestControlRoutesServeRealState(t *testing.T) {
 	runBody := fmt.Sprintf(`{"run":{"run_id":"run-1","trigger_kind":"schedule","status":"collection_active","created_at":%q,"updated_at":%q}}`, now, now)
 	resp := post(t, srv, "/workflow.v1/CreateRun", runBody)
 	func() {
-		defer resp.Body.Close()
+		defer closeBody(t, resp)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("CreateRun status = %d, want 200", resp.StatusCode)
 		}
@@ -48,7 +48,7 @@ func TestControlRoutesServeRealState(t *testing.T) {
 ]}`, now, now, now, now)
 	resp = post(t, srv, "/workflow.v1/EnqueueWorkItems", itemBody)
 	func() {
-		defer resp.Body.Close()
+		defer closeBody(t, resp)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("EnqueueWorkItems status = %d, want 200", resp.StatusCode)
 		}
@@ -92,7 +92,7 @@ func TestControlRoutesServeRealState(t *testing.T) {
 	} {
 		resp := post(t, srv, tc.path, tc.body)
 		func() {
-			defer resp.Body.Close()
+			defer closeBody(t, resp)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("POST %s status = %d, want 200", tc.path, resp.StatusCode)
 			}
