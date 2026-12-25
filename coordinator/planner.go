@@ -215,26 +215,46 @@ func defaultID(prefix, value, scope string) string {
 	return prefix + "-" + scope
 }
 
-// instanceTargets parses the declared target list from an instance
+// instanceTargetsFor parses the declared target list from an instance
 // configuration document. A missing or empty list plans nothing; a
 // malformed document fails the family so the operator sees it.
-func instanceTargets(configuration string) ([]PlanTarget, error) {
+//
+// Core-derived ownership guard (eshu-hq/eshu#13294): when a security_alert
+// instance declares any target with scope "org", core's derived-planner owns
+// the entire instance (org-shard expansion, sibling repository targets in the
+// same instance, and shard retirements). Skipping the whole instance here
+// prevents split-instance double-planning and preserves cross-instance
+// retirement unions.
+func instanceTargetsFor(kind workflowv1.CollectorKind, configuration string) ([]PlanTarget, error) {
 	trimmed := strings.TrimSpace(configuration)
 	if trimmed == "" || trimmed == "{}" {
 		return nil, nil
 	}
+	type rawTarget struct {
+		PlanTarget
+		Scope string `json:"scope,omitempty"`
+	}
 	var document struct {
-		Targets []PlanTarget `json:"targets"`
+		Targets []rawTarget `json:"targets"`
 	}
 	if err := json.Unmarshal([]byte(trimmed), &document); err != nil {
 		return nil, fmt.Errorf("parse instance targets: %w", err)
 	}
+	targets := make([]PlanTarget, 0, len(document.Targets))
+	hasOrgTarget := false
 	for i := range document.Targets {
 		if err := document.Targets[i].Validate(); err != nil {
 			return nil, fmt.Errorf("target %d: %w", i, err)
 		}
+		if strings.EqualFold(strings.TrimSpace(document.Targets[i].Scope), "org") {
+			hasOrgTarget = true
+		}
+		targets = append(targets, document.Targets[i].PlanTarget)
 	}
-	return document.Targets, nil
+	if kind == "security_alert" && hasOrgTarget {
+		return nil, nil
+	}
+	return targets, nil
 }
 
 // planKeyFor windows deterministic plan identity: two passes inside one
