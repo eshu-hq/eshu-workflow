@@ -6,7 +6,7 @@
 `golangci-lint run` plus the gofumpt format check, `go mod tidy -diff`,
 the 500-line `.go` file cap, `go build`, the full test suite, and the
 race suite with the coverage floor. Run it before every push. It needs
-the Go version in `go.mod` and golangci-lint v2.12.2 (the version Eshu
+the Go version in `go.mod` and golangci-lint v2.13.0 (the version Eshu
 uses and CI installs).
 
 The test suite needs Postgres: the CI `test` and `race` lanes bootstrap a
