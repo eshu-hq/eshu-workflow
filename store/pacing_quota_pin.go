@@ -383,7 +383,7 @@ func (s *Store) claimWithFloor(
 	})
 	if err != nil {
 		return workflowv1.ClaimNextResponse{},
-			fmt.Errorf("quota-gated claim failed (%v) and floor claim failed: %w", cause, err)
+			fmt.Errorf("quota-gated claim failed (%w) and floor claim failed: %w", cause, err)
 	}
 	if grant == nil {
 		return workflowv1.ClaimNextResponse{DegradedReason: degradedQuotaFloor}, nil
