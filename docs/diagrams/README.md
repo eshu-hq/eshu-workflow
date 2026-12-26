@@ -13,12 +13,12 @@ hosts while coordinating claim and run status with core.
 
 ```mermaid
 flowchart LR
-    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(pre-release HTTP service)<br/>verifies & normalizes triggers"]
+    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(HTTP service)<br/>verifies & normalizes triggers"]
     WH -->|"POST /api/v1/webhook/intake/*"| CORE["Eshu core<br/>(intake API, reducer,<br/>graph & built-in host)"]
-    WF["eshu-workflow<br/>(pre-release: coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(pre-release standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
+    WF["eshu-workflow<br/>(coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
     EH -->|"commit results & complete claim"| WF
     WF -.->|"claim & run coordination"| CORE
-    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(pre-release CLI binaries)<br/>4 short-lived scanner programs"]
+    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(CLI binaries)<br/>4 short-lived scanner programs"]
     SW -->|"stdout result pages"| CORE
     ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```

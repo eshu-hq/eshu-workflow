@@ -45,11 +45,12 @@ protocol rule above defines compatibility.
 | --- | --- | --- | --- | --- |
 | 2026-11-04 | `ghcr.io/eshu-hq/eshu-workflow@sha256:e1b564af…e47a4` (tag `v0.1.1`, SLSA-attested, both deployments ready 1/1) | Core built-in workflow path; claim-plane URL unset everywhere | v1 / n/a | Idle: deployed but receiving no traffic |
 
-There is no production pairing of Eshu core and `eshu-workflow` in
-service yet: production traffic has not been switched over to the
-standalone workflow services (tracked in `eshu-hq/eshu#9376`). The first
-production pairing will be recorded here with its date, image digests,
-and verification results.
+`eshu-workflow` runs as a live standalone service paired with Eshu core
+in `eshu-deploy` deployments over `workflow.v1`. The
+2026-11-04 row above is kept as an earlier historical snapshot from
+before active wiring. By default, `workflow-coordinator` still starts in
+standby mode (`--deployment-mode dark`, `--claims-enabled=false`) until
+enabled by deployment configuration.
 
 ## Credential and provenance notes
 

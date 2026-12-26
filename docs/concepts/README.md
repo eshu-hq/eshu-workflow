@@ -47,5 +47,8 @@ defined in `RouteTable` in
 - **Grants stay core-owned.** Heartbeat and complete check claim
   ownership (fencing) only; permission decisions happen at the commit
   pin plus core admission.
-- **Pre-release.** Both services build, run, and pass their suites, but
-  there's no production pairing yet ([version matrix](../version-matrix.md)).
+- **Opt-in activation.** Both binaries run as live standalone services
+  in `eshu-deploy` deployments
+  ([version matrix](../version-matrix.md)), while `workflow-coordinator`
+  starts in standby mode (`--deployment-mode dark`, claims disabled)
+  until explicitly switched on.
