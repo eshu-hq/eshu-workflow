@@ -4,8 +4,9 @@ Welcome. This repo ships two small services — `claim-plane` (stateful,
 owns claim state in its own Postgres) and `workflow-coordinator`
 (stateless planner) — behind one versioned HTTP protocol, `workflow.v1`.
 Start with [Getting started](getting-started/README.md) to run both
-locally. Status: pre-release services ready to exercise, not yet
-carrying production traffic.
+locally. `eshu-workflow` runs as a live standalone service in
+`eshu-deploy` deployments (with `workflow-coordinator` defaulting to
+standby mode until enabled).
 
 ## Start here
 

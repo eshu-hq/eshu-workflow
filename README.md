@@ -1,10 +1,12 @@
 # eshu-workflow
 
-Status: pre-release services ready to exercise, not yet carrying
-production traffic. Both services build, run, and pass their test
-suites, and [docs/version-matrix.md](docs/version-matrix.md) records
-that no production pairing of Eshu core and this service is in service
-yet. Treat this repo as ready to exercise, not production-accepted.
+`eshu-workflow` runs as a live standalone service in
+[`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) deployments,
+paired with Eshu core over the `workflow.v1` protocol (see
+[docs/version-matrix.md](docs/version-matrix.md)). Both services build,
+run, and pass their test suites; by default `workflow-coordinator` starts
+in standby mode (`--deployment-mode dark`, `--claims-enabled=false`) until
+explicitly enabled by deployment configuration.
 
 These are two small services that decide who may work on what, and when,
 for Eshu's collectors. They sit behind one versioned HTTP protocol so no
@@ -46,12 +48,12 @@ hosts while coordinating claim and run status with core:
 
 ```mermaid
 flowchart LR
-    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(pre-release HTTP service)<br/>verifies & normalizes triggers"]
+    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(HTTP service)<br/>verifies & normalizes triggers"]
     WH -->|"POST /api/v1/webhook/intake/*"| CORE["Eshu core<br/>(intake API, reducer,<br/>graph & built-in host)"]
-    WF["eshu-workflow<br/>(pre-release: coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(pre-release standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
+    WF["eshu-workflow<br/>(coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
     EH -->|"commit results & complete claim"| WF
     WF -.->|"claim & run coordination"| CORE
-    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(pre-release CLI binaries)<br/>4 short-lived scanner programs"]
+    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(CLI binaries)<br/>4 short-lived scanner programs"]
     SW -->|"stdout result pages"| CORE
     ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
@@ -70,9 +72,10 @@ a separate service, or when you're building a client against the
 
 Don't read its database from another service, and don't import Eshu core
 internals here. That boundary is enforced by test (see
-[AGENTS.md](AGENTS.md)). And if you're wondering whether it's safe in
-production today: it's pre-release, it defaults to doing nothing, and it
-has no production pairing yet.
+[AGENTS.md](AGENTS.md)). Note that `workflow-coordinator` starts in
+standby mode by default (`--deployment-mode dark`, claims disabled) and
+`claim-plane` keeps fact-commit forwarding off until configured, so a
+bare startup does not plan or forward work until you opt in.
 
 ## Shortest path in
 
@@ -120,7 +123,7 @@ grants, and the fact commit path this service plans work for. Core talks
 to this repo only through the `workflow.v1` protocol, never through
 shared tables. See [eshu-deploy](https://github.com/eshu-hq/eshu-deploy)
 for deployment wiring, [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md)
-for collector lanes, and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+for collector lanes, and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## Development
 
