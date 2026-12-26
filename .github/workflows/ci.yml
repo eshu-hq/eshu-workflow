@@ -61,7 +61,7 @@
 # - The retired govulncheck/gosec job grants (issues: write,
 #   security-events: write) are gone with the issue-filing and SARIF-upload
 #   paths they served.
-# - Tool pins that are inputs here: golangci-lint v2.12.2, govulncheck
+# - Tool pins that are inputs here: golangci-lint v2.13.0, govulncheck
 #   v1.9.0 (run with -scan package, Go 1.26 SSA-safe), gosec v2.30.0
 #   (newer than the reusable default v2.27.1), actionlint 1.7.12 (sha256
 #   8aca8db9...a3d8, tarball-verified).
@@ -156,7 +156,7 @@ jobs:
       # Pin every tool the retired lanes pinned; the reusable defaults float
       # across tags and this move must neither downgrade nor silently
       # upgrade a scanner.
-      golangci-lint-version: v2.12.2
+      golangci-lint-version: v2.13.0
       govulncheck-version: v1.9.0
       gosec-version: v2.30.0
       actionlint-version: 1.7.12

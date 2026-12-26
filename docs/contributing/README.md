@@ -6,7 +6,7 @@ Repo rules are in [AGENTS.md](../../AGENTS.md).
 
 ## Setup
 
-- Go version from [go.mod](../../go.mod), plus golangci-lint v2.12.2.
+- Go version from [go.mod](../../go.mod), plus golangci-lint v2.13.0.
 - Postgres for the tests: set `CLAIMPLANE_TEST_DATABASE_URL` to
   override the per-package default test databases
   (`claimplane_test_store`, `claimplane_test_server`,

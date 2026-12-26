@@ -25,7 +25,7 @@
 # every exit path.
 #
 # Usage: bash scripts/workflow-seed-matrix.sh
-# Needs: go, rg (ripgrep), awk, golangci-lint v2.12.2 in GOPATH/bin, and the
+# Needs: go, rg (ripgrep), awk, golangci-lint v2.13.0 in GOPATH/bin, and the
 # Postgres the race suite needs (README "Tests need Postgres").
 # Must leave the tree exactly as found: every seed is removed after its check.
 set -euo pipefail
