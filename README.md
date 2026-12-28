@@ -60,8 +60,9 @@ flowchart LR
 Scope: this is the shared cross-repository platform overview diagram,
 maintained across the companion service repos. The canonical `workflow.v1`
 wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`),
-with `workflowv1/` in this repository kept as a thin API-compatible
-re-export layer.
+with `workflowv1/` in this repository kept as a thin symbol-compatible
+re-export layer (adopting `v0.1.0`'s `^[a-z0-9_]{1,128}$` validation on
+non-empty `ClaimMutation.FailureOperation`).
 
 ## When it fits, and when it doesn't
 

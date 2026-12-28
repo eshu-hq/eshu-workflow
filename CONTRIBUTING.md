@@ -42,7 +42,7 @@ protection requires only `ci-complete`, so those names may change freely:
 | `test` | Above, plus fixtures and config the tests read |
 | `race` | Above (whole module, `-race`, coverprofile artifact, floor check) |
 | `shell` | Shell script changes |
-| `boundary` | Go, unclassified, or workflow changes (stdlib-only import gate) |
+| `boundary` | Go, unclassified, or workflow changes (import-boundary gate: forbids core internals and companion service repos; `workflowv1/` allows stdlib + `eshu-sdk/workflowv1` only) |
 | `image` | `Dockerfile` / image-input changes (build only, no push) |
 | `govulncheck` | Dependency changes, pushes to `main`, weekly schedule |
 | `gosec` | Go or workflow changes, pushes to `main`, weekly schedule; advisory SARIF artifact, findings triaged in the open |

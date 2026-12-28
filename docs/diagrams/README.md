@@ -23,8 +23,9 @@ flowchart LR
 ```
 
 Scope: this is the shared cross-repository platform overview diagram,
-maintained across the companion service repos. `workflow.v1` remains the
-pinned contract owned by this repository.
+maintained across the companion service repos. The canonical `workflow.v1`
+wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`),
+re-exported by `workflowv1/` in this repository.
 
 Text version: External providers send signed webhooks to `eshu-webhook`,
 which verifies and normalizes triggers and posts them to Eshu core

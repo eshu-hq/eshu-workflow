@@ -4,8 +4,10 @@
 // Package workflowv1 re-exports the versioned "workflow.v1" protocol contract
 // from its canonical wire contract module,
 // github.com/eshu-hq/eshu-sdk/workflowv1 (v0.1.0), keeping
-// github.com/eshu-hq/eshu-workflow/workflowv1 API-compatible for existing
-// callers.
+// github.com/eshu-hq/eshu-workflow/workflowv1 symbol-compatible for existing
+// callers. Note that eshu-sdk/workflowv1 v0.1.0 tightens
+// ClaimMutation.Validate so non-empty FailureOperation values must match
+// ^[a-z0-9_]{1,128}$ (rejecting uppercase, whitespace, or URL-shaped values).
 //
 // Protocol "workflow.v1" owns four route planes: the claim plane (collectors
 // claim, check pacing, heartbeat, complete, release, or fail work; core pins a
