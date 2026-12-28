@@ -19,7 +19,7 @@ standby mode until enabled).
 | [Architecture](architecture/README.md) | Inside the claim-plane and the coordinator; dependencies |
 | [Diagrams](diagrams/README.md) | Every diagram in one place, each with a plain-text version |
 | [Decisions](decisions/README.md) | Architecture decision records and how to add one |
-| [Contributing](contributing/README.md) | `make ci`, the Postgres test setup, and CI lanes |
+| [Contributing](../CONTRIBUTING.md) | `make ci`, the Postgres test setup, and CI lanes |
 
 ## Existing docs (kept where they are)
 

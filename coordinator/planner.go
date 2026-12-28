@@ -249,7 +249,7 @@ func isComponentActivationConfig(configuration string) bool {
 // configuration document. A missing or empty list plans nothing; a
 // malformed document fails the family so the operator sees it.
 //
-// Core-derived ownership guard (eshu-hq/eshu#13294): when a security_alert
+// Core-derived ownership guard: when a security_alert
 // instance declares any target with scope "org", core's derived-planner owns
 // the entire instance (org-shard expansion, sibling repository targets in the
 // same instance, and shard retirements). Skipping the whole instance here

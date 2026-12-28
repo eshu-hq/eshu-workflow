@@ -3,11 +3,11 @@
 Every diagram for eshu-workflow lives on this page. Other pages link
 here instead of embedding their own copies. The repo
 [README](../../README.md) keeps the service overview and the
-five-service platform diagram.
+platform diagram.
 
-## How the five platform services fit together
+## How the platform services fit together
 
-`eshu-workflow` is one of five companion services around Eshu core. It
+`eshu-workflow` is one of four companion services around Eshu core. It
 plans collector runs and leases work claims to standalone extension
 hosts while coordinating claim and run status with core.
 
@@ -20,14 +20,11 @@ flowchart LR
     WF -.->|"claim & run coordination"| CORE
     CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(CLI binaries)<br/>4 short-lived scanner programs"]
     SW -->|"stdout result pages"| CORE
-    ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
 
 Scope: this is the shared cross-repository platform overview diagram,
-maintained across the five platform service repos. `workflow.v1`
-remains the pinned contract of this repository.
-
-Source: cross-repo platform overview defined in [eshu-hq/eshu-workflow#60](https://github.com/eshu-hq/eshu-workflow/issues/60) (Epic [eshu-hq/eshu#13262](https://github.com/eshu-hq/eshu/issues/13262)), verified 2026-12-23 against the five service repositories. This diagram is a high-level platform sketch; `workflow.v1` remains the pinned contract owned by this repository.
+maintained across the companion service repos. `workflow.v1` remains the
+pinned contract owned by this repository.
 
 Text version: External providers send signed webhooks to `eshu-webhook`,
 which verifies and normalizes triggers and posts them to Eshu core
@@ -38,8 +35,7 @@ results and completes claims back through `eshu-workflow`; `eshu-workflow`
 coordinates claims and runs with Eshu core. Eshu core invokes
 `eshu-scanner-worker` (four short-lived CLI scanner programs using
 paginated `collector-sdk/v1alpha3` via the core extension host) and
-reads stdout result pages. `eshu-ingester` is an experimental in-memory
-batcher scaffold planned as an intake step and not wired in production.
+reads stdout result pages.
 
 ## Where the services sit
 

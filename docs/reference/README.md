@@ -15,9 +15,9 @@ If this page and the code ever disagree, believe the code.
 | `--admin-listen` | none | `:8081` | Admin listener for `/healthz`, `/readyz`, and `/metrics` |
 | `--database-url` | `CLAIMPLANE_DATABASE_URL` | required | Postgres DSN for its own database. Empty is a startup error |
 | `--core-commit-url` | `CLAIMPLANE_CORE_COMMIT_URL` | unset | Core base URL for the `CommitClaimFacts` pass-through. Unset keeps that route disabled |
-| `--reap-interval` | none | protocol default | How often the reaper ticks. Must be positive |
-| `--reap-limit` | none | protocol default | Claims reaped per tick. Must be positive |
-| `--requeue-delay` | none | protocol default | How long a reaped item stays hidden before it can be claimed again |
+| `--reap-interval` | none | `20s` | How often the reaper ticks. Must be positive |
+| `--reap-limit` | none | `100` | Claims reaped per tick. Must be positive |
+| `--requeue-delay` | none | `5s` | How long a reaped item stays hidden before it can be claimed again |
 | `--quotas` | none | empty | Per-kind hourly quotas, written as `kind=n,kind=n` |
 | `--pacing-domain-high`, `--pacing-domain-low` | none | `0` | Per-family pending-work watermarks for pacing. `0` leaves pacing off |
 | `--pacing-global-high`, `--pacing-global-low` | none | `0` | Global pending-work watermarks |
@@ -28,7 +28,7 @@ If this page and the code ever disagree, believe the code.
 
 One sharp edge: a malformed non-empty `--core-commit-url` is a startup
 error, by design. The service refuses to start partially configured on a
-typo, while an empty value simply keeps the route disabled.
+typo, while an empty value keeps the route disabled.
 
 ## workflow-coordinator
 
@@ -39,13 +39,13 @@ typo, while an empty value simply keeps the route disabled.
 | `--deployment-mode` | none | `dark` | `dark` (standby, planning disabled) or `active` (planning enabled); see [Operate it](../guides/operate-it.md) |
 | `--claims-enabled` | none | `false` | Plan and admit work in active mode |
 | `--instances-file` | none | none | JSON file of desired collector instances. No file means an empty set |
-| `--reconcile-interval` | none | `0` picks the built-in default | Instance reconciliation interval |
-| `--startup-attempts`, `--startup-interval` | none | `0` picks the built-in default | Retries for the first pass while the claim-plane is unreachable, and their spacing |
-| `--run-reconcile-interval` | none | `0` picks the built-in default | Drained-run reconciliation interval |
-| `--reap-interval` | none | `0` picks the built-in default | Expired-claim reap interval |
-| `--scan-interval` | none | `0` picks the built-in default | Deterministic plan-key window |
-| `--reap-limit` | none | `0` picks the built-in default | Claims reaped per pass |
-| `--requeue-delay` | none | `0` | How long a reaped item stays hidden before it can be claimed again |
+| `--reconcile-interval` | none | `60s` (`0` selects default) | Instance reconciliation interval |
+| `--startup-attempts`, `--startup-interval` | none | `24`, `5s` (`0` selects default) | Retries for the first pass while the claim-plane is unreachable, and their spacing |
+| `--run-reconcile-interval` | none | `30s` (`0` selects default) | Drained-run reconciliation interval |
+| `--reap-interval` | none | `20s` (`0` selects default) | Expired-claim reap interval |
+| `--scan-interval` | none | `5m` (`0` selects default) | Deterministic plan-key window |
+| `--reap-limit` | none | `100` (`0` selects default) | Claims reaped per pass |
+| `--requeue-delay` | none | `5s` (`0` selects default) | How long a reaped item stays hidden before it can be claimed again |
 | `--version` | none | off | Print `workflow-coordinator 1` and exit |
 
 ## The instances file
