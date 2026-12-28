@@ -1,8 +1,7 @@
 # eshu-workflow Agent Rules
 
 This repo owns workflow planning, claim coordination, scheduling, and
-workflow-owned state behind the versioned `workflow.v1` protocol. The
-cutover issue is eshu-hq/eshu#8875 (part of #6707).
+workflow-owned state behind the versioned `workflow.v1` protocol.
 
 ## Non-negotiables
 

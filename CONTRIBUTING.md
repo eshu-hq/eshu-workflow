@@ -59,8 +59,8 @@ Docs-only PRs run no lane and stay mergeable through `ci-complete`.
 The `race` lane fails below the `coverage-floor` input in `ci.yml`
 (parity with `COVERAGE_FLOOR` in `Makefile`, enforced by
 `ci_workflow_test.go`). The floor sits at the latest measured postgres-backed
-baseline and may only rise toward the 90% target as tests land
-(#12). Never lower it, exclude packages silently, or delete assertions
+baseline and may only rise toward the 90% target as tests land.
+Never lower it, exclude packages silently, or delete assertions
 to move the number.
 
 ## Fixture-only CI
