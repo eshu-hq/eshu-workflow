@@ -20,10 +20,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 	"github.com/eshu-hq/eshu-workflow/server"
 	claimstore "github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 type options struct {

@@ -62,6 +62,9 @@ func TestClaimMutationValidateRejections(t *testing.T) {
 		{"zero lease", func(m *ClaimMutation) { m.LeaseDuration = 0 }, "lease_duration_ns"},
 		{"negative lease", func(m *ClaimMutation) { m.LeaseDuration = -time.Second }, "lease_duration_ns"},
 		{"partial tenant tuple", func(m *ClaimMutation) { m.TenantID = "t" }, "set together"},
+		{"failure_operation URL", func(m *ClaimMutation) { m.FailureOperation = "https://example.com/secret" }, "failure_operation"},
+		{"failure_operation uppercase", func(m *ClaimMutation) { m.FailureOperation = "Collect_Failure" }, "failure_operation"},
+		{"failure_operation overlong", func(m *ClaimMutation) { m.FailureOperation = string(make([]byte, 129)) }, "failure_operation"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,6 +72,11 @@ func TestClaimMutationValidateRejections(t *testing.T) {
 			tc.mutate(&m)
 			wantErrContaining(t, m.Validate(), tc.want)
 		})
+	}
+	okMut := validMutation()
+	okMut.FailureOperation = "collect_failure_01"
+	if err := okMut.Validate(); err != nil {
+		t.Fatalf("valid failure_operation rejected: %v", err)
 	}
 }
 

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/client"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // TestClientControlPlaneRoundTrip requires the six coordinator seams to

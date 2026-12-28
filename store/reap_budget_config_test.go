@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // TestReapCustomBudgetBoundary requires ExpiredLeaseMaxRequeues=2 to

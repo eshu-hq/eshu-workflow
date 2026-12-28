@@ -22,9 +22,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/prometheus/client_golang/prometheus"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/client"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // adminDSN returns the maintenance connection string for the test cluster.

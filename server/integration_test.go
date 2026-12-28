@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/server"
 	claimstore "github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // shouldRequireDB reports whether a missing test database must fail the

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // portedFamilies is the family set the port plans: every kind the

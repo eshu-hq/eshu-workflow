@@ -3,7 +3,23 @@
 
 package workflowv1
 
-import "testing"
+import (
+	"testing"
+
+	sdkworkflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
+)
+
+// Compile-time proof that re-exported types are true Go type aliases (=) to
+// github.com/eshu-hq/eshu-sdk/workflowv1 rather than distinct named types.
+var (
+	_ sdkworkflowv1.Run                     = Run{}
+	_ sdkworkflowv1.WorkItem                = WorkItem{}
+	_ sdkworkflowv1.Claim                   = Claim{}
+	_ sdkworkflowv1.ClaimNextRequest        = ClaimNextRequest{}
+	_ sdkworkflowv1.ClaimNextResponse       = ClaimNextResponse{}
+	_ sdkworkflowv1.CommitClaimFactsRequest = CommitClaimFactsRequest{}
+	_ *sdkworkflowv1.ProtocolError          = (*ProtocolError)(nil)
+)
 
 func TestProtocolIdentity(t *testing.T) {
 	if ProtocolName != "workflow.v1" {

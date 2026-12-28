@@ -6,8 +6,8 @@ package server
 import (
 	"net/http"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // Control-plane handlers. These six routes are the coordinator seams: run

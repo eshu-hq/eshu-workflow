@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // closeErrBody serves a readable body whose close always fails, so the

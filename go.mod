@@ -3,6 +3,7 @@ module github.com/eshu-hq/eshu-workflow
 go 1.26.12
 
 require (
+	github.com/eshu-hq/eshu-sdk/workflowv1 v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/prometheus/client_golang v1.25.0
 	go.opentelemetry.io/otel v1.48.0

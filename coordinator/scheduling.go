@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // schedulable reports whether the ported runner owns the instance: the

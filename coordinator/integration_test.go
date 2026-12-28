@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/client"
 	"github.com/eshu-hq/eshu-workflow/coordinator"
 	"github.com/eshu-hq/eshu-workflow/server"
 	claimstore "github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // portedStack wires the real claim-plane server over its own Postgres

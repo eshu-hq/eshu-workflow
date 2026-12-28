@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // TestAllRoutesAreServed walks the merged route table and requires every

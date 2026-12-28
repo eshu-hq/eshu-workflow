@@ -6,7 +6,7 @@ package claimstore_test
 import (
 	"testing"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // TestEnqueueReportsInsertedCounts requires idempotent enqueue to report

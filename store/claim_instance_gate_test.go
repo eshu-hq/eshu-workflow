@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // strandedItem builds a sched-shaped pending item for one instance,
