@@ -7,6 +7,9 @@ snapshots, honestly labeled, not support guarantees beyond that rule.
 ## Protocol support
 
 Oldest supported equals newest supported: **`workflow.v1`, major 1**.
+The canonical wire contract module is
+`github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`), re-exported by
+`workflowv1/` in this repository for backwards compatibility.
 There is exactly one protocol generation, pinned by
 `workflowv1/version_test.go` (`TestProtocolIdentity` pins the name and
 major; `TestSupportedAcceptsCurrentMajorOnly` rejects every other

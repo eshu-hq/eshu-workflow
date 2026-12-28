@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // errorCode extracts the protocol code for spans and metrics. Non-protocol

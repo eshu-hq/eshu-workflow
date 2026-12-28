@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/coordinator"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // TestServiceSkipsCoreDerivedSecurityAlertOrgInstances requires the static

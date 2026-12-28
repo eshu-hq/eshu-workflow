@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 eshu-hq
 
-// Package workflowv1 is the versioned workflow protocol shared by the
-// eshu-workflow service and its callers in Eshu core.
+// Package workflowv1 re-exports the versioned "workflow.v1" protocol contract
+// from its canonical wire contract module,
+// github.com/eshu-hq/eshu-sdk/workflowv1 (v0.1.0), keeping
+// github.com/eshu-hq/eshu-workflow/workflowv1 API-compatible for existing
+// callers.
 //
-// Protocol "workflow.v1" owns three planes: the claim plane (collectors
-// claim, heartbeat, complete, release, or fail work; core pins a claim
-// server-side before committing facts), the report plane (core pushes run
-// progress the service may no longer read from core tables), and the read
-// plane (run status, run lists, completeness, collector instances, and
-// queue-depth snapshots that replace direct table reads).
+// Protocol "workflow.v1" owns four route planes: the claim plane (collectors
+// claim, check pacing, heartbeat, complete, release, or fail work; core pins a
+// claim server-side before committing facts), the control plane (the
+// coordinator creates runs, enqueues work items, reconciles collector
+// instances and workflow runs, upserts completeness checkpoints, and reaps
+// expired claims), the report plane (core pushes run progress the service may
+// no longer read from core tables), and the read plane (run status, run lists,
+// completeness, collector instances, and queue-depth snapshots that replace
+// direct table reads).
 //
 // The service holds its own database. Shared physical tables are not part
 // of this contract: every cross-service read or write travels through one

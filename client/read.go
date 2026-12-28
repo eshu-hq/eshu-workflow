@@ -6,7 +6,7 @@ package client
 import (
 	"context"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // Report-plane call: core pushes run progress the service may not read

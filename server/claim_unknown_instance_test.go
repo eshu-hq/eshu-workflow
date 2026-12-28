@@ -17,9 +17,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 	"github.com/eshu-hq/eshu-workflow/server"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // ghostInstanceID names a collector instance the plane never declared. It

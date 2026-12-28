@@ -3,51 +3,38 @@
 
 package workflowv1
 
-import "time"
+import (
+	"time"
 
-const (
-	defaultClaimLeaseTTL            = 60 * time.Second
-	defaultHeartbeatInterval        = 20 * time.Second
-	defaultReapInterval             = 20 * time.Second
-	defaultExpiredClaimLimit        = 100
-	defaultExpiredClaimRequeueDelay = 5 * time.Second
-	// defaultClaimMaxAttempts bounds collector retries on one workflow
-	// work item. The server escalates a retryable failure to terminal
-	// once the item's attempt count reaches this value. The default is
-	// intentionally generous so transient throttles and timeouts still
-	// recover; the guard is for a runaway loop where a permanent failure
-	// drives the failed-retryable claim table into the millions.
-	defaultClaimMaxAttempts = 10
+	sdkworkflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // DefaultClaimLeaseTTL returns the default ownership lease on a new claim.
 func DefaultClaimLeaseTTL() time.Duration {
-	return defaultClaimLeaseTTL
+	return sdkworkflowv1.DefaultClaimLeaseTTL()
 }
 
 // DefaultHeartbeatInterval returns the default claim heartbeat cadence.
 func DefaultHeartbeatInterval() time.Duration {
-	return defaultHeartbeatInterval
+	return sdkworkflowv1.DefaultHeartbeatInterval()
 }
 
 // DefaultReapInterval returns the default expired-claim reaper cadence.
 func DefaultReapInterval() time.Duration {
-	return defaultReapInterval
+	return sdkworkflowv1.DefaultReapInterval()
 }
 
 // DefaultExpiredClaimLimit returns the default per-reap reclaim bound.
 func DefaultExpiredClaimLimit() int {
-	return defaultExpiredClaimLimit
+	return sdkworkflowv1.DefaultExpiredClaimLimit()
 }
 
-// DefaultExpiredClaimRequeueDelay returns the default delay before a
-// reaped claim becomes visible again.
+// DefaultExpiredClaimRequeueDelay returns the default delay before a reaped claim becomes visible again.
 func DefaultExpiredClaimRequeueDelay() time.Duration {
-	return defaultExpiredClaimRequeueDelay
+	return sdkworkflowv1.DefaultExpiredClaimRequeueDelay()
 }
 
-// DefaultClaimMaxAttempts returns the bounded retry budget runners MUST
-// apply unless the deployment overrides it.
+// DefaultClaimMaxAttempts returns the bounded retry budget runners apply unless overridden.
 func DefaultClaimMaxAttempts() int {
-	return defaultClaimMaxAttempts
+	return sdkworkflowv1.DefaultClaimMaxAttempts()
 }

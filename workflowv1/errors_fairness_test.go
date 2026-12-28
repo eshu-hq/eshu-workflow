@@ -44,8 +44,8 @@ func TestFairnessWeightFromConfiguration(t *testing.T) {
 		want    int
 		wantErr string
 	}{
-		{"blank uses default", "", defaultFairnessWeight, ""},
-		{"omitted field uses default", `{"other":1}`, defaultFairnessWeight, ""},
+		{"blank uses default", "", 1, ""},
+		{"omitted field uses default", `{"other":1}`, 1, ""},
 		{"explicit weight", `{"fairness_weight":4}`, 4, ""},
 		{"zero is invalid", `{"fairness_weight":0}`, 0, "must be positive"},
 		{"negative is invalid", `{"fairness_weight":-3}`, 0, "must be positive"},
@@ -54,13 +54,19 @@ func TestFairnessWeightFromConfiguration(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := fairnessWeightFromConfiguration(tc.raw)
+			got, err := FairnessCandidatesFromCollectorInstances([]CollectorInstance{{
+				InstanceID:    "jira-a",
+				CollectorKind: "jira",
+				Enabled:       true,
+				ClaimsEnabled: true,
+				Configuration: tc.raw,
+			}})
 			if tc.wantErr != "" {
 				wantErrContaining(t, err, tc.wantErr)
 				return
 			}
-			if err != nil || got != tc.want {
-				t.Fatalf("weight = %d, %v, want %d", got, err, tc.want)
+			if err != nil || len(got) != 1 || got[0].Weight != tc.want {
+				t.Fatalf("candidates = %+v, %v, want weight %d", got, err, tc.want)
 			}
 		})
 	}

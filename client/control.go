@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // Control-plane calls. These six methods are the coordinator seams: each

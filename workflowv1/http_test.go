@@ -88,13 +88,13 @@ func TestErrorCodesMapToStatuses(t *testing.T) {
 }
 
 func TestListRunsLimitBounds(t *testing.T) {
-	if got := (ListRunsRequest{}).EffectiveLimit(); got != defaultListRunsLimit {
+	if got := (ListRunsRequest{}).EffectiveLimit(); got != testDefaultListRunsLimit {
 		t.Fatalf("default limit = %d", got)
 	}
 	if got := (ListRunsRequest{Limit: 25}).EffectiveLimit(); got != 25 {
 		t.Fatalf("limit = %d, want 25", got)
 	}
-	if err := (ListRunsRequest{Limit: maxListRunsLimit + 1}).Validate(); err == nil {
+	if err := (ListRunsRequest{Limit: testMaxListRunsLimit + 1}).Validate(); err == nil {
 		t.Fatal("over-max limit validated")
 	}
 }

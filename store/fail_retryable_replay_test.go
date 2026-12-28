@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/store"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // driveAttempts claims the item and fails it retryable max times,

@@ -62,22 +62,27 @@ func TestGetRunStatusResponseValidate(t *testing.T) {
 	wantErrContaining(t, noAsOf.Validate(), "as_of")
 }
 
+const (
+	testDefaultListRunsLimit = 100
+	testMaxListRunsLimit     = 1000
+)
+
 func TestListRunsRequestValidateAndEffectiveLimit(t *testing.T) {
 	if err := (ListRunsRequest{Status: RunStatusComplete, Limit: 10}).Validate(); err != nil {
 		t.Fatal(err)
 	}
 	wantErrContaining(t, (ListRunsRequest{Status: "paused"}).Validate(), "run status")
 	wantErrContaining(t, (ListRunsRequest{Limit: -1}).Validate(), "limit")
-	wantErrContaining(t, (ListRunsRequest{Limit: maxListRunsLimit + 1}).Validate(), "limit")
+	wantErrContaining(t, (ListRunsRequest{Limit: testMaxListRunsLimit + 1}).Validate(), "limit")
 
 	tests := []struct {
 		limit int
 		want  int
 	}{
-		{0, defaultListRunsLimit},
-		{-5, defaultListRunsLimit},
+		{0, testDefaultListRunsLimit},
+		{-5, testDefaultListRunsLimit},
 		{1, 1},
-		{maxListRunsLimit, maxListRunsLimit},
+		{testMaxListRunsLimit, testMaxListRunsLimit},
 	}
 	for _, tc := range tests {
 		if got := (ListRunsRequest{Limit: tc.limit}).EffectiveLimit(); got != tc.want {

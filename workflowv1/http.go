@@ -3,89 +3,49 @@
 
 package workflowv1
 
-// Operation names one protocol method. The set is fixed at major 1: adding
-// an operation is minor, removing or retyping one is major.
-type Operation string
+import sdkworkflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
+
+// Operation names one protocol method.
+type Operation = sdkworkflowv1.Operation
 
 const (
 	// Claim plane.
-	OpClaimNext                    Operation = "ClaimNext"
-	OpCheckClaimPacing             Operation = "CheckClaimPacing"
-	OpHeartbeatClaim               Operation = "HeartbeatClaim"
-	OpCompleteClaim                Operation = "CompleteClaim"
-	OpReleaseClaim                 Operation = "ReleaseClaim"
-	OpFailClaimRetryable           Operation = "FailClaimRetryable"
-	OpFailClaimTerminal            Operation = "FailClaimTerminal"
-	OpValidateAndPinClaimForCommit Operation = "ValidateAndPinClaimForCommit"
-	OpCommitClaimFacts             Operation = "CommitClaimFacts"
-	// Control plane: the coordinator seams. Each resolves a method the
-	// claim-plane client used to reject with ErrClaimPlaneUnsupported to
-	// a real route served from the service's own database.
-	OpCreateRun                   Operation = "CreateRun"
-	OpEnqueueWorkItems            Operation = "EnqueueWorkItems"
-	OpReconcileCollectorInstances Operation = "ReconcileCollectorInstances"
-	OpUpsertCompletenessStates    Operation = "UpsertCompletenessStates"
-	OpReconcileWorkflowRuns       Operation = "ReconcileWorkflowRuns"
-	OpReapExpiredClaims           Operation = "ReapExpiredClaims"
+	OpClaimNext                    = sdkworkflowv1.OpClaimNext
+	OpCheckClaimPacing             = sdkworkflowv1.OpCheckClaimPacing
+	OpHeartbeatClaim               = sdkworkflowv1.OpHeartbeatClaim
+	OpCompleteClaim                = sdkworkflowv1.OpCompleteClaim
+	OpReleaseClaim                 = sdkworkflowv1.OpReleaseClaim
+	OpFailClaimRetryable           = sdkworkflowv1.OpFailClaimRetryable
+	OpFailClaimTerminal            = sdkworkflowv1.OpFailClaimTerminal
+	OpValidateAndPinClaimForCommit = sdkworkflowv1.OpValidateAndPinClaimForCommit
+	OpCommitClaimFacts             = sdkworkflowv1.OpCommitClaimFacts
+	// Control plane.
+	OpCreateRun                   = sdkworkflowv1.OpCreateRun
+	OpEnqueueWorkItems            = sdkworkflowv1.OpEnqueueWorkItems
+	OpReconcileCollectorInstances = sdkworkflowv1.OpReconcileCollectorInstances
+	OpUpsertCompletenessStates    = sdkworkflowv1.OpUpsertCompletenessStates
+	OpReconcileWorkflowRuns       = sdkworkflowv1.OpReconcileWorkflowRuns
+	OpReapExpiredClaims           = sdkworkflowv1.OpReapExpiredClaims
 	// Report plane.
-	OpReportRunProgress Operation = "ReportRunProgress"
+	OpReportRunProgress = sdkworkflowv1.OpReportRunProgress
 	// Read plane.
-	OpGetRunStatus           Operation = "GetRunStatus"
-	OpListRuns               Operation = "ListRuns"
-	OpGetRunCompleteness     Operation = "GetRunCompleteness"
-	OpListCollectorInstances Operation = "ListCollectorInstances"
-	OpQueueDepthSnapshot     Operation = "QueueDepthSnapshot"
+	OpGetRunStatus           = sdkworkflowv1.OpGetRunStatus
+	OpListRuns               = sdkworkflowv1.OpListRuns
+	OpGetRunCompleteness     = sdkworkflowv1.OpGetRunCompleteness
+	OpListCollectorInstances = sdkworkflowv1.OpListCollectorInstances
+	OpQueueDepthSnapshot     = sdkworkflowv1.OpQueueDepthSnapshot
 )
 
-// Route binds one operation to its HTTP method and path. Every route is a
-// POST with a JSON body so proxies and audit logs treat the protocol
-// uniformly; reads stay POST because their filters are bodies.
-type Route struct {
-	Operation Operation
-	Method    string
-	Path      string
-}
+// Route binds one operation to its HTTP method and path.
+type Route = sdkworkflowv1.Route
 
 // RouteTable lists every operation of protocol major 1 in route order.
-var RouteTable = []Route{
-	{OpClaimNext, "POST", "/workflow.v1/ClaimNext"},
-	{OpCheckClaimPacing, "POST", "/workflow.v1/CheckClaimPacing"},
-	{OpHeartbeatClaim, "POST", "/workflow.v1/HeartbeatClaim"},
-	{OpCompleteClaim, "POST", "/workflow.v1/CompleteClaim"},
-	{OpReleaseClaim, "POST", "/workflow.v1/ReleaseClaim"},
-	{OpFailClaimRetryable, "POST", "/workflow.v1/FailClaimRetryable"},
-	{OpFailClaimTerminal, "POST", "/workflow.v1/FailClaimTerminal"},
-	{OpValidateAndPinClaimForCommit, "POST", "/workflow.v1/ValidateAndPinClaimForCommit"},
-	{OpCommitClaimFacts, "POST", "/workflow.v1/CommitClaimFacts"},
-	{OpCreateRun, "POST", "/workflow.v1/CreateRun"},
-	{OpEnqueueWorkItems, "POST", "/workflow.v1/EnqueueWorkItems"},
-	{OpReconcileCollectorInstances, "POST", "/workflow.v1/ReconcileCollectorInstances"},
-	{OpUpsertCompletenessStates, "POST", "/workflow.v1/UpsertCompletenessStates"},
-	{OpReconcileWorkflowRuns, "POST", "/workflow.v1/ReconcileWorkflowRuns"},
-	{OpReapExpiredClaims, "POST", "/workflow.v1/ReapExpiredClaims"},
-	{OpReportRunProgress, "POST", "/workflow.v1/ReportRunProgress"},
-	{OpGetRunStatus, "POST", "/workflow.v1/GetRunStatus"},
-	{OpListRuns, "POST", "/workflow.v1/ListRuns"},
-	{OpGetRunCompleteness, "POST", "/workflow.v1/GetRunCompleteness"},
-	{OpListCollectorInstances, "POST", "/workflow.v1/ListCollectorInstances"},
-	{OpQueueDepthSnapshot, "POST", "/workflow.v1/QueueDepthSnapshot"},
-}
+var RouteTable = sdkworkflowv1.RouteTable
 
 // RouteFor returns the route for one operation.
 func RouteFor(op Operation) (Route, bool) {
-	for _, route := range RouteTable {
-		if route.Operation == op {
-			return route, true
-		}
-	}
-	return Route{}, false
+	return sdkworkflowv1.RouteFor(op)
 }
 
 // ErrorEnvelope is the JSON body for every protocol error.
-type ErrorEnvelope struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	// RetryAfterSeconds carries the grant delay on paced (429) errors so
-	// runners back off without parsing message text.
-	RetryAfterSeconds int64 `json:"retry_after_seconds,omitempty"`
-}
+type ErrorEnvelope = sdkworkflowv1.ErrorEnvelope

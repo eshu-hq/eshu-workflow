@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/server"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // The pgx store serves the full HTTP plane surface.

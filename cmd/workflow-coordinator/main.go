@@ -19,10 +19,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/client"
 	"github.com/eshu-hq/eshu-workflow/coordinator"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
 )
 
 // versionName identifies this binary on the --version flag. The protocol

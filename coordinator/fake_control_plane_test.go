@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	workflowv1 "github.com/eshu-hq/eshu-workflow/workflowv1"
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
 // planeUnreachable models a claim-plane that is not yet listening, as
