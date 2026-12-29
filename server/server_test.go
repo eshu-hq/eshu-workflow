@@ -226,6 +226,18 @@ func (f *fakeStore) QueueDepth(
 	return workflowv1.QueueDepthSnapshot{AsOf: now}, nil
 }
 
+func (f *fakeStore) CoordinatorStatusSnapshot(
+	_ context.Context,
+	_ workflowv1.CoordinatorStatusSnapshotRequest,
+	now time.Time,
+) (workflowv1.CoordinatorStatusSnapshot, error) {
+	f.note("CoordinatorStatusSnapshot")
+	if f.claimErr != nil {
+		return workflowv1.CoordinatorStatusSnapshot{}, f.claimErr
+	}
+	return workflowv1.CoordinatorStatusSnapshot{AsOf: now}, nil
+}
+
 func newTestServer(t *testing.T, st *fakeStore) *httptest.Server {
 	t.Helper()
 	srv, err := server.New(st, nil)
@@ -402,6 +414,7 @@ func TestReadRoutesServeBodies(t *testing.T) {
 		{"/workflow.v1/GetRunCompleteness", `{"run_id":"run-1"}`, &workflowv1.GetRunCompletenessResponse{}},
 		{"/workflow.v1/ListCollectorInstances", ``, &workflowv1.ListCollectorInstancesResponse{}},
 		{"/workflow.v1/QueueDepthSnapshot", ``, &workflowv1.QueueDepthSnapshot{}},
+		{"/workflow.v1/CoordinatorStatusSnapshot", `{}`, &workflowv1.CoordinatorStatusSnapshot{}},
 	}
 	for _, tc := range cases {
 		resp := post(t, srv, tc.path, tc.body)

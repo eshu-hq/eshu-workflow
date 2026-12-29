@@ -59,10 +59,10 @@ flowchart LR
 
 Scope: this is the shared cross-repository platform overview diagram,
 maintained across the companion service repos. The canonical `workflow.v1`
-wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`),
-with `workflowv1/` in this repository kept as a thin symbol-compatible
-re-export layer (adopting `v0.1.0`'s `^[a-z0-9_]{1,128}$` validation on
-non-empty `ClaimMutation.FailureOperation`).
+wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (pinned in
+`go.mod`), with `workflowv1/` in this repository kept as a thin
+symbol-compatible re-export layer (preserving `v0.1.0`'s `^[a-z0-9_]{1,128}$`
+validation on non-empty `ClaimMutation.FailureOperation`).
 
 ## When it fits, and when it doesn't
 
@@ -111,7 +111,7 @@ run, health checks, and the off-by-default switches.
 | [Guides](docs/guides/README.md) | Operate it (probes, gated defaults, troubleshooting); build a client |
 | [Concepts](docs/concepts/README.md) | The protocol, the claim lifecycle, and the boundaries |
 | [Reference](docs/reference/README.md) | Every flag and environment fallback for both binaries, plus the instances file |
-| [Telemetry](docs/reference/telemetry.md) | All 7 `workflow_*` metrics, 21 protocol + 3 coordinator spans, canonical JSON logs, W3C propagation, and OTLP env vars |
+| [Telemetry](docs/reference/telemetry.md) | All 7 `workflow_*` metrics, 22 protocol + 3 coordinator spans, canonical JSON logs, W3C propagation, and OTLP env vars |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, each with a plain-text version |
 | [Version matrix](docs/version-matrix.md) | Which core and service versions may talk, with dated pairing snapshots |
 | [Vulnerability response](docs/vuln-response.md) | How vulnerabilities in this service get found, owned, and handled |
@@ -124,7 +124,7 @@ grants, and the fact commit path this service plans work for. Core talks
 to this repo only through the `workflow.v1` protocol, whose canonical
 stdlib-only wire contract lives in
 [`github.com/eshu-hq/eshu-sdk/workflowv1`](https://github.com/eshu-hq/eshu-sdk)
-(`v0.1.0`), never through shared tables. See [eshu-deploy](https://github.com/eshu-hq/eshu-deploy)
+(pinned in `go.mod`), never through shared tables. See [eshu-deploy](https://github.com/eshu-hq/eshu-deploy)
 for deployment wiring, [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md)
 for collector lanes, and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 

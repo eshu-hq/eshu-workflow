@@ -29,14 +29,14 @@ shape. Diagrams: [Diagrams](../diagrams/README.md).
 One protocol, `workflow.v1` (major version 1), shared by this service
 and its callers in core. Every route is a `POST` with a JSON body,
 defined in `RouteTable` in
-[workflowv1/http.go](../../workflowv1/http.go) — 21 routes in four groups:
+[workflowv1/http.go](../../workflowv1/http.go) — 22 routes in four groups:
 
 | Group | Routes | What they're for |
 | --- | --- | --- |
 | Claim (9) | `ClaimNext`, `CheckClaimPacing`, `HeartbeatClaim`, `CompleteClaim`, `ReleaseClaim`, `FailClaimRetryable`, `FailClaimTerminal`, `ValidateAndPinClaimForCommit`, `CommitClaimFacts` | Lease work out and settle it. The pin stops an expiring lease from killing a claim mid-commit. `CommitClaimFacts` is a byte-verbatim pass-through to core, disabled unless configured. |
 | Control (6) | `CreateRun`, `EnqueueWorkItems`, `ReconcileCollectorInstances`, `UpsertCompletenessStates`, `ReconcileWorkflowRuns`, `ReapExpiredClaims` | The coordinator's routes for creating and maintaining work. |
 | Report (1) | `ReportRunProgress` | Core pushes run progress the service may no longer read from core tables. |
-| Read (5) | `GetRunStatus`, `ListRuns`, `GetRunCompleteness`, `ListCollectorInstances`, `QueueDepthSnapshot` | Status reads that replace direct table access. |
+| Read (6) | `GetRunStatus`, `ListRuns`, `GetRunCompleteness`, `ListCollectorInstances`, `QueueDepthSnapshot`, `CoordinatorStatusSnapshot` | Status reads that replace direct table access. |
 
 ## Boundaries
 

@@ -29,11 +29,12 @@ const (
 	// Report plane.
 	OpReportRunProgress = sdkworkflowv1.OpReportRunProgress
 	// Read plane.
-	OpGetRunStatus           = sdkworkflowv1.OpGetRunStatus
-	OpListRuns               = sdkworkflowv1.OpListRuns
-	OpGetRunCompleteness     = sdkworkflowv1.OpGetRunCompleteness
-	OpListCollectorInstances = sdkworkflowv1.OpListCollectorInstances
-	OpQueueDepthSnapshot     = sdkworkflowv1.OpQueueDepthSnapshot
+	OpGetRunStatus              = sdkworkflowv1.OpGetRunStatus
+	OpListRuns                  = sdkworkflowv1.OpListRuns
+	OpGetRunCompleteness        = sdkworkflowv1.OpGetRunCompleteness
+	OpListCollectorInstances    = sdkworkflowv1.OpListCollectorInstances
+	OpQueueDepthSnapshot        = sdkworkflowv1.OpQueueDepthSnapshot
+	OpCoordinatorStatusSnapshot = sdkworkflowv1.OpCoordinatorStatusSnapshot
 )
 
 // Route binds one operation to its HTTP method and path.

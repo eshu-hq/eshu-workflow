@@ -86,3 +86,17 @@ func (c *Client) QueueDepthSnapshot(
 	err := c.call(ctx, workflowv1.OpQueueDepthSnapshot, struct{}{}, &out)
 	return out, err
 }
+
+// CoordinatorStatusSnapshot reads all workflow-DB-owned coordinator status
+// aggregates in one round trip.
+func (c *Client) CoordinatorStatusSnapshot(
+	ctx context.Context,
+	req workflowv1.CoordinatorStatusSnapshotRequest,
+) (workflowv1.CoordinatorStatusSnapshot, error) {
+	if err := req.Validate(); err != nil {
+		return workflowv1.CoordinatorStatusSnapshot{}, err
+	}
+	var out workflowv1.CoordinatorStatusSnapshot
+	err := c.call(ctx, workflowv1.OpCoordinatorStatusSnapshot, req, &out)
+	return out, err
+}

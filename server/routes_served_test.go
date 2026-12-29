@@ -17,7 +17,7 @@ import (
 // operation to answer (never 404) with a well-formed body or envelope.
 func TestAllRoutesAreServed(t *testing.T) {
 	// The commit route is a proxy, not a store call: a canned core
-	// answers {"ok":true} so the served check covers all 21 routes.
+	// answers {"ok":true} so the served check covers all 22 routes.
 	core := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write([]byte(`{"ok":true}`))
@@ -73,11 +73,12 @@ func TestAllRoutesAreServed(t *testing.T) {
 			`{"observed_at":%q,"limit":10,"requeue_delay_ns":60000000000}`, now),
 		workflowv1.OpReportRunProgress: fmt.Sprintf(
 			`{"run_id":"run-1","observed_at":%q,"progress":[{"collector_kind":"jira"}]}`, now),
-		workflowv1.OpGetRunStatus:           `{"run_id":"run-1"}`,
-		workflowv1.OpListRuns:               `{}`,
-		workflowv1.OpGetRunCompleteness:     `{"run_id":"run-1"}`,
-		workflowv1.OpListCollectorInstances: ``,
-		workflowv1.OpQueueDepthSnapshot:     ``,
+		workflowv1.OpGetRunStatus:              `{"run_id":"run-1"}`,
+		workflowv1.OpListRuns:                  `{}`,
+		workflowv1.OpGetRunCompleteness:        `{"run_id":"run-1"}`,
+		workflowv1.OpListCollectorInstances:    ``,
+		workflowv1.OpQueueDepthSnapshot:        ``,
+		workflowv1.OpCoordinatorStatusSnapshot: `{}`,
 	}
 	// routeStoreOp maps each protocol operation to the store method its
 	// handler must invoke. Handler names differ from store method names
@@ -102,11 +103,12 @@ func TestAllRoutesAreServed(t *testing.T) {
 		// OpCommitClaimFacts has no store entry on purpose: the proxy
 		// forwards to core and must never call the ClaimStore, so it
 		// contributes a served 200 with zero recorded store calls.
-		workflowv1.OpGetRunStatus:           "GetRunStatus",
-		workflowv1.OpListRuns:               "ListRuns",
-		workflowv1.OpGetRunCompleteness:     "GetCompleteness",
-		workflowv1.OpListCollectorInstances: "ListInstances",
-		workflowv1.OpQueueDepthSnapshot:     "QueueDepth",
+		workflowv1.OpGetRunStatus:              "GetRunStatus",
+		workflowv1.OpListRuns:                  "ListRuns",
+		workflowv1.OpGetRunCompleteness:        "GetCompleteness",
+		workflowv1.OpListCollectorInstances:    "ListInstances",
+		workflowv1.OpQueueDepthSnapshot:        "QueueDepth",
+		workflowv1.OpCoordinatorStatusSnapshot: "CoordinatorStatusSnapshot",
 	}
 	for _, route := range workflowv1.RouteTable {
 		body, ok := bodies[route.Operation]

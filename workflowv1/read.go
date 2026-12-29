@@ -26,4 +26,25 @@ type (
 	FamilyQueueDepth = sdkworkflowv1.FamilyQueueDepth
 	// QueueDepthSnapshot is the read-plane queue-depth observation.
 	QueueDepthSnapshot = sdkworkflowv1.QueueDepthSnapshot
+	// TerminalFailureCutoff bounds unresolved terminal failures per instance.
+	TerminalFailureCutoff = sdkworkflowv1.TerminalFailureCutoff
+	// CoordinatorStatusSnapshotRequest asks for all workflow-DB status aggregates.
+	CoordinatorStatusSnapshotRequest = sdkworkflowv1.CoordinatorStatusSnapshotRequest
+	// NamedCount is one labelled aggregate count.
+	NamedCount = sdkworkflowv1.NamedCount
+	// CoordinatorRecentFailures aggregates failures inside the recent window.
+	CoordinatorRecentFailures = sdkworkflowv1.CoordinatorRecentFailures
+	// CollectorBackpressureRow is per-collector queue and claim pressure.
+	CollectorBackpressureRow = sdkworkflowv1.CollectorBackpressureRow
+	// UnresolvedTerminalFailure is an unresolved failed_terminal work item.
+	UnresolvedTerminalFailure = sdkworkflowv1.UnresolvedTerminalFailure
+	// RegistryCollectorWorkCounts aggregates registry collector work.
+	RegistryCollectorWorkCounts = sdkworkflowv1.RegistryCollectorWorkCounts
+	// RegistryMetadataEcosystemCounts aggregates registry metadata targets.
+	RegistryMetadataEcosystemCounts = sdkworkflowv1.RegistryMetadataEcosystemCounts
+	// CoordinatorStatusSnapshot carries all workflow-DB coordinator status aggregates.
+	CoordinatorStatusSnapshot = sdkworkflowv1.CoordinatorStatusSnapshot
 )
+
+// DefaultRecentFailureWindowSeconds is the default recent-failure window (30 minutes).
+const DefaultRecentFailureWindowSeconds = sdkworkflowv1.DefaultRecentFailureWindowSeconds

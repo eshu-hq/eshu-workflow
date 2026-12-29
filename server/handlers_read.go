@@ -192,3 +192,32 @@ func (srv *Server) serveQueueDepth(writer http.ResponseWriter, request *http.Req
 	srv.Instruments.ObserveMutation(operation, "ok")
 	srv.answer(inv, operation, snapshot)
 }
+
+func (srv *Server) serveCoordinatorStatusSnapshot(writer http.ResponseWriter, request *http.Request) {
+	const operation = "CoordinatorStatusSnapshot"
+	inv, ok := srv.begin(writer, request, operation)
+	if !ok {
+		return
+	}
+	ctx, span := telemetry.Start(request.Context(), operation)
+	defer span.End()
+	inv.ctx = ctx
+	var body workflowv1.CoordinatorStatusSnapshotRequest
+	if !srv.decodeOptional(inv, operation, &body) {
+		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
+		return
+	}
+	if err := body.Validate(); err != nil {
+		telemetry.Fail(span, workflowv1.CodeInvalid, err.Error())
+		srv.fail(inv, operation, &workflowv1.ProtocolError{Code: workflowv1.CodeInvalid, Message: err.Error()})
+		return
+	}
+	snapshot, err := srv.store.CoordinatorStatusSnapshot(ctx, body, time.Now().UTC())
+	if err != nil {
+		telemetry.Fail(span, errorCode(err), err.Error())
+		srv.fail(inv, operation, err)
+		return
+	}
+	srv.Instruments.ObserveMutation(operation, "ok")
+	srv.answer(inv, operation, snapshot)
+}
