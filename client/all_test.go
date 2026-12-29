@@ -43,6 +43,8 @@ func TestClientSpeaksEveryRoute(t *testing.T) {
 			out = workflowv1.ListCollectorInstancesResponse{Instances: []workflowv1.CollectorInstance{}, AsOf: now}
 		case "/workflow.v1/QueueDepthSnapshot":
 			out = workflowv1.QueueDepthSnapshot{AsOf: now}
+		case "/workflow.v1/CoordinatorStatusSnapshot":
+			out = workflowv1.CoordinatorStatusSnapshot{AsOf: now}
 		default:
 			out = map[string]bool{"ok": true}
 		}
@@ -105,5 +107,11 @@ func TestClientSpeaksEveryRoute(t *testing.T) {
 	}
 	if _, err := plane.QueueDepthSnapshot(ctx); err != nil {
 		t.Fatalf("QueueDepthSnapshot: %v", err)
+	}
+	if _, err := plane.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{}); err != nil {
+		t.Fatalf("CoordinatorStatusSnapshot: %v", err)
+	}
+	if _, err := plane.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{RecentFailureWindowSeconds: -1}); err == nil {
+		t.Fatal("CoordinatorStatusSnapshot accepted negative window")
 	}
 }

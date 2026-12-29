@@ -86,6 +86,10 @@ func TestDatabaseLossSurfacesAsErrors(t *testing.T) {
 		}},
 		{"GetProgress", func() error { _, err := st.GetProgress(ctx, "run-1"); return err }},
 		{"QueueDepth", func() error { _, err := st.QueueDepth(ctx, now); return err }},
+		{"CoordinatorStatusSnapshot", func() error {
+			_, err := st.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{}, now)
+			return err
+		}},
 		{"GetRunStatus", func() error { _, err := st.GetRunStatus(ctx, "run-1", now); return err }},
 		{"ClaimNext", func() error { _, err := st.ClaimNext(ctx, selector, now, time.Minute); return err }},
 		{"Heartbeat", func() error { return st.Heartbeat(ctx, mutation) }},

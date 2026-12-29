@@ -146,6 +146,11 @@ func TestReadPlaneServesRealState(t *testing.T) {
 	if !found {
 		t.Fatalf("ListCollectorInstances = %+v, want %q declared", instances, instanceID)
 	}
+	var coordSnap workflowv1.CoordinatorStatusSnapshot
+	must("/workflow.v1/CoordinatorStatusSnapshot", workflowv1.CoordinatorStatusSnapshotRequest{}, &coordSnap)
+	if len(coordSnap.CollectorInstances) != 1 || coordSnap.CollectorInstances[0].InstanceID != instanceID {
+		t.Fatalf("CoordinatorStatusSnapshot instances = %+v, want %q", coordSnap.CollectorInstances, instanceID)
+	}
 	after := depthOf()
 	if after.GlobalPending != depth.GlobalPending || after.GlobalClaimed != depth.GlobalClaimed {
 		t.Fatalf("reads moved depth %+v -> %+v", depth, after)

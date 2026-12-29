@@ -3,7 +3,7 @@
 Callers never need the database. Everything goes through the
 `workflow.v1` HTTP protocol — every route is a `POST` with a JSON body,
 defined in `RouteTable` in
-[workflowv1/http.go](../../workflowv1/http.go): 21 routes in four
+[workflowv1/http.go](../../workflowv1/http.go): 22 routes in four
 groups (claim, control, report, read — see
 [Concepts](../concepts/README.md#the-protocol)).
 

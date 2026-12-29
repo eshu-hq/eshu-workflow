@@ -11,8 +11,8 @@ import (
 )
 
 func TestRouteTableCoversAllPlanes(t *testing.T) {
-	if len(RouteTable) != 21 {
-		t.Fatalf("route table has %d entries, want 21", len(RouteTable))
+	if len(RouteTable) != 22 {
+		t.Fatalf("route table has %d entries, want 22", len(RouteTable))
 	}
 	seen := map[string]bool{}
 	for _, route := range RouteTable {
@@ -41,7 +41,7 @@ func TestRouteTableCoversAllPlanes(t *testing.T) {
 		OpReconcileCollectorInstances, OpUpsertCompletenessStates,
 		OpReconcileWorkflowRuns, OpReapExpiredClaims, OpReportRunProgress,
 		OpGetRunStatus, OpListRuns, OpGetRunCompleteness,
-		OpListCollectorInstances, OpQueueDepthSnapshot,
+		OpListCollectorInstances, OpQueueDepthSnapshot, OpCoordinatorStatusSnapshot,
 	} {
 		if _, ok := RouteFor(op); !ok {
 			t.Fatalf("verdict operation %s has no route", op)

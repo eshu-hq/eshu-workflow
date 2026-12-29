@@ -173,6 +173,10 @@ func clientCalls() []clientCall {
 			_, err := c.QueueDepthSnapshot(ctx)
 			return err
 		}},
+		{name: "CoordinatorStatusSnapshot", run: func(ctx context.Context, c *client.Client) error {
+			_, err := c.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{})
+			return err
+		}},
 	}
 }
 

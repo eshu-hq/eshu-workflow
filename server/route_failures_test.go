@@ -73,6 +73,7 @@ func routeCases() []routeCase {
 		{workflowv1.OpGetRunCompleteness, `{"run_id":"run-1"}`, `{}`},
 		{workflowv1.OpListCollectorInstances, ``, ``},
 		{workflowv1.OpQueueDepthSnapshot, ``, ``},
+		{workflowv1.OpCoordinatorStatusSnapshot, `{}`, `{"recent_failure_window_seconds":-1}`},
 	}
 }
 
@@ -98,7 +99,7 @@ func TestRouteCasesCoverTheWholeRouteTable(t *testing.T) {
 }
 
 // TestEveryRouteRejectsMalformedJSON requires an undecodable body to fail
-// 400 invalid before any store call, on all 21 routes.
+// 400 invalid before any store call, on all 22 routes.
 func TestEveryRouteRejectsMalformedJSON(t *testing.T) {
 	st := &fakeStore{}
 	srv := newTestServer(t, st)

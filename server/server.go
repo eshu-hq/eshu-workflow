@@ -50,9 +50,10 @@ type ClaimStore interface {
 	GetCompleteness(ctx context.Context, runID string) ([]workflowv1.CompletenessState, error)
 	ListInstances(ctx context.Context) ([]workflowv1.CollectorInstance, error)
 	QueueDepth(ctx context.Context, now time.Time) (workflowv1.QueueDepthSnapshot, error)
+	CoordinatorStatusSnapshot(ctx context.Context, req workflowv1.CoordinatorStatusSnapshotRequest, now time.Time) (workflowv1.CoordinatorStatusSnapshot, error)
 }
 
-// Server serves the 21 merged workflowv1 routes: the claim plane, the
+// Server serves the 22 merged workflowv1 routes: the claim plane, the
 // CommitClaimFacts proxy to core, the six control-plane coordinator
 // seams, the report plane, and the read plane.
 type Server struct {
@@ -103,7 +104,7 @@ func New(store ClaimStore, logger *slog.Logger) (*Server, error) {
 		store:    store,
 		logger:   telemetry.Logger(logger),
 		mux:      http.NewServeMux(),
-		patterns: make(map[string]struct{}, 21),
+		patterns: make(map[string]struct{}, 22),
 	}
 	srv.handle("POST /workflow.v1/ClaimNext", srv.serveClaimNext)
 	srv.handle("POST /workflow.v1/CheckClaimPacing", srv.serveCheckClaimPacing)
@@ -126,6 +127,7 @@ func New(store ClaimStore, logger *slog.Logger) (*Server, error) {
 	srv.handle("POST /workflow.v1/GetRunCompleteness", srv.serveGetRunCompleteness)
 	srv.handle("POST /workflow.v1/ListCollectorInstances", srv.serveListInstances)
 	srv.handle("POST /workflow.v1/QueueDepthSnapshot", srv.serveQueueDepth)
+	srv.handle("POST /workflow.v1/CoordinatorStatusSnapshot", srv.serveCoordinatorStatusSnapshot)
 	return srv, nil
 }
 
@@ -199,7 +201,7 @@ func (srv *Server) decode(inv invocation, operation string, value any) bool {
 }
 
 // decodeWithLimit reads a required JSON body into value bounded by
-// limit. Splitting the limit out keeps all 20 pre-commit routes on
+// limit. Splitting the limit out keeps all 21 pre-commit routes on
 // maxBodyBytes byte-for-byte while the commit proxy carries its own
 // shared cap.
 func (srv *Server) decodeWithLimit(inv invocation, operation string, value any, limit int64) bool {
