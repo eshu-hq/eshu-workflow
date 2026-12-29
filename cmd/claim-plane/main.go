@@ -7,6 +7,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -17,14 +18,30 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 	"github.com/eshu-hq/eshu-workflow/server"
 	claimstore "github.com/eshu-hq/eshu-workflow/store"
 )
+
+const (
+	serviceName      = "workflow-claim-plane"
+	serviceNamespace = "eshu"
+	serviceComponent = "claim-plane"
+	serviceRole      = "serve"
+)
+
+func bootstrapTelemetry(ctx context.Context, logWriter io.Writer) (*sdkotel.ServiceRuntime, error) {
+	return sdkotel.BootstrapService(ctx, sdkotel.ServiceConfig{
+		ServiceName:      serviceName,
+		ServiceNamespace: serviceNamespace,
+		ServiceVersion:   fmt.Sprintf("v%d", workflowv1.ProtocolVersion),
+		Component:        serviceComponent,
+		RuntimeRole:      serviceRole,
+		LogWriter:        logWriter,
+	})
+}
 
 type options struct {
 	listen        string
@@ -114,7 +131,8 @@ func parseQuotas(raw string) (map[string]int, error) {
 	return quotas, nil
 }
 
-func run(ctx context.Context, logger *slog.Logger, opts options) error {
+func run(ctx context.Context, rt *sdkotel.ServiceRuntime, opts options) error {
+	logger := rt.Logger
 	quotas, err := parseQuotas(opts.quotas)
 	if err != nil {
 		return err
@@ -136,15 +154,14 @@ func run(ctx context.Context, logger *slog.Logger, opts options) error {
 		return fmt.Errorf("configure: %w", err)
 	}
 
-	registry := prometheus.NewRegistry()
-	instruments := telemetry.NewInstruments(registry)
+	instruments := telemetry.NewInstruments(rt.Registry)
 	srv, err := server.New(store, logger)
 	if err != nil {
 		return err
 	}
 	if opts.coreCommitURL != "" {
 		srv.SetCommitForwarder(opts.coreCommitURL,
-			&http.Client{Timeout: server.CommitForwardTimeout})
+			sdkotel.NewHTTPClient(&http.Client{Timeout: server.CommitForwardTimeout}))
 	}
 	srv.Instruments = instruments
 	store.Instruments = instruments
@@ -155,7 +172,7 @@ func run(ctx context.Context, logger *slog.Logger, opts options) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	adminMux := http.NewServeMux()
-	adminMux.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	adminMux.Handle("/metrics", rt.MetricsHandler())
 	adminMux.HandleFunc("/healthz", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write([]byte("ok"))
@@ -269,7 +286,7 @@ func (r *reaper) loop(ctx context.Context) {
 func (r *reaper) tick(ctx context.Context, now time.Time) {
 	reaped, err := r.store.Reap(ctx, now, r.limit, r.delay)
 	if err != nil {
-		r.logger.Error("reap tick", slog.String("error", err.Error()))
+		r.logger.ErrorContext(ctx, "reap tick", slog.String("error", err.Error()))
 		return
 	}
 	if len(reaped) > 0 {
@@ -281,7 +298,7 @@ func (r *reaper) tick(ctx context.Context, now time.Time) {
 				expired++
 			}
 		}
-		r.logger.Info("reaped expired claims",
+		r.logger.InfoContext(ctx, "reaped expired claims",
 			slog.Int("count", len(reaped)),
 			slog.Int("expired", expired),
 			slog.Int("dead_lettered", deadLettered))
@@ -289,15 +306,15 @@ func (r *reaper) tick(ctx context.Context, now time.Time) {
 	r.instruments.ObserveReap(len(reaped))
 	transitioned, err := r.store.ReconcileRuns(ctx, now)
 	if err != nil {
-		r.logger.Error("reconcile tick", slog.String("error", err.Error()))
+		r.logger.ErrorContext(ctx, "reconcile tick", slog.String("error", err.Error()))
 		return
 	}
 	if transitioned > 0 {
-		r.logger.Info("reconciled runs", slog.Int("count", transitioned))
+		r.logger.InfoContext(ctx, "reconciled runs", slog.Int("count", transitioned))
 	}
 	snapshot, err := r.store.QueueDepth(ctx, now)
 	if err != nil {
-		r.logger.Error("depth tick", slog.String("error", err.Error()))
+		r.logger.ErrorContext(ctx, "depth tick", slog.String("error", err.Error()))
 		return
 	}
 	for _, family := range snapshot.Families {
@@ -313,13 +330,17 @@ func main() {
 // runMain is the testable seam behind main: it returns the process exit
 // code instead of exiting so tests can drive every branch.
 func runMain(args []string, stdout *os.File) int {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	shutdown := telemetry.InstallLogExporter(logger)
+	rt, err := bootstrapTelemetry(context.Background(), os.Stdout)
+	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "telemetry bootstrap: %v\n", err)
+		return 1
+	}
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = shutdown(ctx)
+		_ = rt.Shutdown(ctx)
 	}()
+	logger := rt.Logger
 	opts, err := parseFlags(args)
 	if err != nil {
 		logger.Error("flag parse", slog.String("error", err.Error()))
@@ -332,7 +353,7 @@ func runMain(args []string, stdout *os.File) int {
 		}
 		return 0
 	}
-	if err := run(context.Background(), logger, opts); err != nil {
+	if err := run(context.Background(), rt, opts); err != nil {
 		logger.Error("claim-plane failed", slog.String("error", err.Error()))
 		return 1
 	}

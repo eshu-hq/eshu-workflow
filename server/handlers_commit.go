@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -31,6 +33,7 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	// The body is refused before configuration is consulted, so every
 	// route answers an undecodable body with 400 invalid and a dark
 	// server never forwards: refusal precedes the forward, never the
@@ -56,6 +59,7 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 	}
 	coreReq.Header.Set(workflowv1.VersionHeader, request.Header.Get(workflowv1.VersionHeader))
 	coreReq.Header.Set("Content-Type", "application/json")
+	sdkotel.NewPropagator().Inject(ctx, propagation.HeaderCarrier(coreReq.Header))
 	coreResp, err := srv.commitClient.Do(coreReq)
 	if err != nil {
 		// Transport failure: core may or may not have committed, so
@@ -66,7 +70,7 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 	}
 	defer func() {
 		if err := coreResp.Body.Close(); err != nil {
-			srv.logger.Error("close core commit response",
+			srv.logger.ErrorContext(ctx, "close core commit response",
 				slog.String("operation", operation), slog.String("error", err.Error()))
 		}
 	}()
@@ -75,7 +79,7 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 	} else {
 		srv.Instruments.ObserveMutation(operation, fmt.Sprintf("core_%d", coreResp.StatusCode))
 	}
-	srv.logger.Info("commit forwarded",
+	srv.logger.InfoContext(ctx, "commit forwarded",
 		slog.String("claim_id", commitClaimID(raw)),
 		slog.Int("body_bytes", len(raw)),
 		slog.Int("core_status", coreResp.StatusCode))
@@ -86,7 +90,7 @@ func (srv *Server) serveCommitClaimFacts(writer http.ResponseWriter, request *ht
 	}
 	writer.WriteHeader(coreResp.StatusCode)
 	if _, err := io.Copy(writer, coreResp.Body); err != nil {
-		srv.logger.Error("copy core commit response",
+		srv.logger.ErrorContext(ctx, "copy core commit response",
 			slog.String("operation", operation), slog.String("error", err.Error()))
 	}
 }

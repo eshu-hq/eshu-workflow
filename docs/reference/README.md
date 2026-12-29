@@ -65,3 +65,9 @@ Every instance is validated as the file loads; one bad entry fails
 startup with the entry's index in the error. Note the two per-instance
 switches, `enabled` and `claims_enabled` — both must be true, on top of
 the coordinator's own flags, before that instance gets work planned.
+
+## Telemetry
+
+See [Telemetry reference](telemetry.md) for the complete catalog of `workflow_*`
+Prometheus metrics, protocol and coordinator spans, canonical JSON log fields,
+W3C trace propagation, and `OTEL_EXPORTER_OTLP_*` environment variables.

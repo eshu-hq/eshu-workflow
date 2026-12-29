@@ -24,6 +24,7 @@ func (srv *Server) serveCreateRun(writer http.ResponseWriter, request *http.Requ
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.CreateRunRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -51,6 +52,7 @@ func (srv *Server) serveEnqueueWorkItems(writer http.ResponseWriter, request *ht
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.EnqueueWorkItemsRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -81,6 +83,7 @@ func (srv *Server) serveReconcileCollectorInstances(writer http.ResponseWriter, 
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ReconcileCollectorInstancesRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -108,6 +111,7 @@ func (srv *Server) serveUpsertCompletenessStates(writer http.ResponseWriter, req
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.UpsertCompletenessStatesRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -135,6 +139,7 @@ func (srv *Server) serveReconcileWorkflowRuns(writer http.ResponseWriter, reques
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ReconcileWorkflowRunsRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -163,6 +168,7 @@ func (srv *Server) serveReapExpiredClaims(writer http.ResponseWriter, request *h
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ReapExpiredClaimsRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")

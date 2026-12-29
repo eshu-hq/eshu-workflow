@@ -14,8 +14,10 @@ import (
 	"strings"
 	"time"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // maxBodyBytes bounds one protocol request body.
@@ -121,16 +123,40 @@ func New(store ClaimStore, logger *slog.Logger) (*Server, error) {
 	return srv, nil
 }
 
-// Handler returns the protocol mux.
+// Handler returns the protocol mux wrapped with OpenTelemetry HTTP
+// instrumentation so inbound W3C trace context parents every operation
+// span while health, readiness, and metrics paths remain excluded.
 func (srv *Server) Handler() http.Handler {
-	return srv.mux
+	return sdkotel.WrapHTTPHandler(
+		srv.mux,
+		"workflow.v1",
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			switch r.URL.Path {
+			case "/healthz", "/readyz", "/metrics":
+				return false
+			default:
+				return true
+			}
+		}),
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+			return r.Method + " " + r.URL.Path
+		}),
+	)
 }
 
 // request envelope for a handler invocation.
 type invocation struct {
+	ctx     context.Context
 	writer  http.ResponseWriter
 	request *http.Request
 	start   time.Time
+}
+
+func (inv invocation) context() context.Context {
+	if inv.ctx != nil {
+		return inv.ctx
+	}
+	return inv.request.Context()
 }
 
 // begin enforces the version header before any store call. It reports
@@ -179,7 +205,7 @@ func (srv *Server) decodeOptional(inv invocation, operation string, value any) b
 func (srv *Server) answer(inv invocation, operation string, value any) {
 	inv.writer.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(inv.writer).Encode(value); err != nil {
-		srv.logger.Error("encode response",
+		srv.logger.ErrorContext(inv.context(), "encode response",
 			slog.String("operation", operation), slog.String("error", err.Error()))
 	}
 }
@@ -190,7 +216,7 @@ func (srv *Server) answer(inv invocation, operation string, value any) {
 func (srv *Server) fail(inv invocation, operation string, err error) {
 	var proto *workflowv1.ProtocolError
 	if !errors.As(err, &proto) {
-		srv.logger.Error("protocol handler error",
+		srv.logger.ErrorContext(inv.context(), "protocol handler error",
 			slog.String("operation", operation), slog.String("error", err.Error()))
 		proto = &workflowv1.ProtocolError{Code: "internal", Message: "internal error"}
 	}

@@ -105,13 +105,13 @@ func (s Service) retryInitial(ctx context.Context, what string, pass func(contex
 			return fmt.Errorf("%s: %w", what, err)
 		}
 		if attempt >= s.Config.StartupReconcileAttempts {
-			logger.Warn("startup pass failed, budget exhausted",
+			logger.WarnContext(ctx, "startup pass failed, budget exhausted",
 				slog.String("pass", what),
 				slog.Int("attempts", attempt),
 				slog.String("error", err.Error()))
 			return fmt.Errorf("%s: %w (after %d attempts)", what, err, attempt)
 		}
-		logger.Warn("startup pass failed, retrying",
+		logger.WarnContext(ctx, "startup pass failed, retrying",
 			slog.String("pass", what),
 			slog.Int("attempt", attempt),
 			slog.String("error", err.Error()))
@@ -149,7 +149,7 @@ func (s Service) Run(ctx context.Context) error {
 			return err
 		}
 	}
-	logger.Info("coordinator running",
+	logger.InfoContext(ctx, "coordinator running",
 		slog.String("deployment_mode", s.Config.DeploymentMode),
 		slog.Bool("claims_enabled", s.Config.ClaimsEnabled),
 		slog.Int("collector_instances", len(s.Config.CollectorInstances)))
@@ -239,7 +239,7 @@ func (s Service) Reconcile(ctx context.Context) error {
 func (s Service) observeDepths(ctx context.Context, logger *slog.Logger) {
 	snapshot, err := s.Plane.QueueDepthSnapshot(ctx)
 	if err != nil {
-		logger.Warn("queue depth observation failed", slog.String("error", err.Error()))
+		logger.WarnContext(ctx, "queue depth observation failed", slog.String("error", err.Error()))
 		return
 	}
 	for _, family := range snapshot.Families {
@@ -287,7 +287,7 @@ func (s Service) planFamily(
 		return fmt.Errorf("reconcile family %q instance %q: guard: %w", family, instance.InstanceID, err)
 	}
 	if covered {
-		logger.Info("duplicate plan skipped: an open run already covers the scope set",
+		logger.InfoContext(ctx, "duplicate plan skipped: an open run already covers the scope set",
 			slog.String("family", family),
 			slog.String("collector_instance_id", instance.InstanceID),
 			slog.String("run_id", run.RunID))
@@ -305,7 +305,7 @@ func (s Service) planFamily(
 		return fmt.Errorf("reconcile family %q instance %q: admission: %w", family, instance.InstanceID, err)
 	}
 	s.Instruments.ObserveMutation("coordinator_admit", "ok")
-	logger.Info("admitted scheduled work",
+	logger.InfoContext(ctx, "admitted scheduled work",
 		slog.String("family", family),
 		slog.String("collector_instance_id", instance.InstanceID),
 		slog.String("run_id", run.RunID),
@@ -364,7 +364,7 @@ func (s Service) Reap(ctx context.Context) error {
 	s.Instruments.ObserveMutation("coordinator_reap", "ok")
 	s.Instruments.ObserveReap(len(reaped))
 	if len(reaped) > 0 {
-		s.logger().Info("reaped expired claims", slog.Int("count", len(reaped)))
+		s.logger().InfoContext(ctx, "reaped expired claims", slog.Int("count", len(reaped)))
 	}
 	return nil
 }
@@ -385,7 +385,7 @@ func (s Service) ReconcileRuns(ctx context.Context) error {
 	}
 	s.Instruments.ObserveMutation("coordinator_run_reconcile", "ok")
 	if transitioned > 0 {
-		s.logger().Info("reconciled runs", slog.Int("count", transitioned))
+		s.logger().InfoContext(ctx, "reconciled runs", slog.Int("count", transitioned))
 	}
 	return nil
 }

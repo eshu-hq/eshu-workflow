@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
@@ -42,7 +43,7 @@ func New(baseURL string) (*Client, error) {
 	}
 	return &Client{
 		base:   trimmed,
-		http:   &http.Client{Timeout: requestTimeout},
+		http:   sdkotel.NewHTTPClient(&http.Client{Timeout: requestTimeout}),
 		header: "1",
 	}, nil
 }

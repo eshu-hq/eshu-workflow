@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -77,12 +76,13 @@ func TestRunServesAdminEndpointsAndTracksPlaneHealth(t *testing.T) {
 	}))
 	defer plane.Close()
 
+	rt := testRuntime(t, io.Discard)
 	admin := freeLoopbackAddr(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, slog.New(slog.NewJSONHandler(io.Discard, nil)), options{
+		done <- run(ctx, rt, options{
 			claimPlaneURL:  plane.URL,
 			adminListen:    admin,
 			deploymentMode: "dark",
@@ -126,14 +126,13 @@ func TestRunServesAdminEndpointsAndTracksPlaneHealth(t *testing.T) {
 }
 
 func TestRunFailsFastOnBadConfiguration(t *testing.T) {
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	plane := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer plane.Close()
 
 	t.Run("unreadable instances file", func(t *testing.T) {
-		err := run(context.Background(), logger, options{
+		err := run(context.Background(), testRuntime(t, io.Discard), options{
 			claimPlaneURL: plane.URL, adminListen: freeLoopbackAddr(t), deploymentMode: "dark",
 			instancesFile: filepath.Join(t.TempDir(), "missing.json"),
 		})
@@ -146,7 +145,7 @@ func TestRunFailsFastOnBadConfiguration(t *testing.T) {
 		if err := os.WriteFile(path, []byte(`[{"instance_id":"x","collector_kind":"jira","mode":"sometimes"}]`), 0o600); err != nil {
 			t.Fatalf("write: %v", err)
 		}
-		err := run(context.Background(), logger, options{
+		err := run(context.Background(), testRuntime(t, io.Discard), options{
 			claimPlaneURL: plane.URL, adminListen: freeLoopbackAddr(t), deploymentMode: "dark",
 			instancesFile: path,
 		})
@@ -159,7 +158,7 @@ func TestRunFailsFastOnBadConfiguration(t *testing.T) {
 		if err := os.WriteFile(path, []byte(`{"not":"a list"}`), 0o600); err != nil {
 			t.Fatalf("write: %v", err)
 		}
-		err := run(context.Background(), logger, options{
+		err := run(context.Background(), testRuntime(t, io.Discard), options{
 			claimPlaneURL: plane.URL, adminListen: freeLoopbackAddr(t), deploymentMode: "dark",
 			instancesFile: path,
 		})
@@ -168,7 +167,7 @@ func TestRunFailsFastOnBadConfiguration(t *testing.T) {
 		}
 	})
 	t.Run("unknown deployment mode", func(t *testing.T) {
-		err := run(context.Background(), logger, options{
+		err := run(context.Background(), testRuntime(t, io.Discard), options{
 			claimPlaneURL: plane.URL, adminListen: freeLoopbackAddr(t), deploymentMode: "nocturnal",
 		})
 		if err == nil || !strings.Contains(err.Error(), "deployment mode") {

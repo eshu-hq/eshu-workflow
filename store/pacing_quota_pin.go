@@ -29,12 +29,12 @@ const (
 // the cause plus a counter bump by reason. Claiming stays open; only the
 // silence is removed. Instruments is nil-safe, so unconfigured stores
 // still log.
-func (s *Store) degraded(reason string, cause error, attrs ...any) {
+func (s *Store) degraded(ctx context.Context, reason string, cause error, attrs ...any) {
 	args := append([]any{
 		slog.String("reason", reason),
 		slog.String("error", cause.Error()),
 	}, attrs...)
-	s.logger.Warn("claim-plane degraded", args...)
+	s.logger.WarnContext(ctx, "claim-plane degraded", args...)
 	if s.Instruments != nil {
 		s.Instruments.ObserveDegraded(reason)
 	}
@@ -58,7 +58,7 @@ func (s *Store) checkPacing(
 	domain := kind + "/" + instance
 	depths, err := s.cachedDepths(ctx, now, kind, instance)
 	if err != nil {
-		s.degraded(degradedPacingDepths, err,
+		s.degraded(ctx, degradedPacingDepths, err,
 			slog.String("collector_kind", kind),
 			slog.String("collector_instance_id", instance))
 		return workflowv1.ClaimPacingDeferral{}, false, degradedPacingDepths
@@ -70,7 +70,7 @@ func (s *Store) checkPacing(
 	} {
 		latch, err := s.readLatch(ctx, signal, domainFor(signal, domain))
 		if err != nil {
-			s.degraded(degradedPacingLatchRead, err,
+			s.degraded(ctx, degradedPacingLatchRead, err,
 				slog.String("signal", string(signal)),
 				slog.String("domain", domain))
 			return workflowv1.ClaimPacingDeferral{}, false, degradedPacingLatchRead
@@ -85,7 +85,7 @@ func (s *Store) checkPacing(
 		}, engagedFor)
 		if !decision.Paced {
 			if err := s.advanceLatch(ctx, now, signal, domainFor(signal, domain), false); err != nil {
-				s.degraded(degradedPacingLatchAdvance, err,
+				s.degraded(ctx, degradedPacingLatchAdvance, err,
 					slog.String("signal", string(signal)),
 					slog.String("domain", domain))
 				degraded = degradedPacingLatchAdvance
@@ -93,7 +93,7 @@ func (s *Store) checkPacing(
 			continue
 		}
 		if err := s.advanceLatch(ctx, now, signal, domainFor(signal, domain), true); err != nil {
-			s.degraded(degradedPacingLatchAdvance, err,
+			s.degraded(ctx, degradedPacingLatchAdvance, err,
 				slog.String("signal", string(signal)),
 				slog.String("domain", domain))
 			degraded = degradedPacingLatchAdvance
@@ -340,7 +340,7 @@ func (s *Store) claimWithFloor(
 	leaseTTL time.Duration,
 	cause error,
 ) (workflowv1.ClaimNextResponse, error) {
-	s.degraded(degradedQuotaFloor, cause,
+	s.degraded(ctx, degradedQuotaFloor, cause,
 		slog.String("collector_kind", string(selector.CollectorKind)),
 		slog.String("collector_instance_id", selector.CollectorInstanceID))
 	// A gated instance never draws from the floor: it answers idle with the
