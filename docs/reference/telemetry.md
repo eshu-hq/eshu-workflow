@@ -19,7 +19,7 @@ and process runtime collectors and OTEL HTTP metrics, and served at
 
 | Metric | Type | Labels | Description |
 | --- | --- | --- | --- |
-| `workflow_claim_grants_total` | Counter | `result`, `signal` | `ClaimNext` outcomes by result (`issued`, `deferred`, `idle`, `error`) and pacing deferral signal (empty when not deferred). |
+| `workflow_claim_grants_total` | Counter | `result`, `signal` | `ClaimNext` outcomes by result (`issued`, `deferred`, `idle`) and pacing deferral signal (empty when not deferred); errors are recorded on `workflow_claim_mutations_total`. |
 | `workflow_claim_mutations_total` | Counter | `operation`, `code` | Claim, control, report, read, and coordinator mutations by operation name and result code (`ok`, protocol error code, `internal`, `core_<status>`, or `error`). |
 | `workflow_commit_pins_total` | Counter | `result` | `ValidateAndPinClaimForCommit` outcomes (`pinned`, protocol error code, or `internal`). |
 | `workflow_commit_pin_duration_seconds` | Histogram | `operation`, `code` | `ValidateAndPinClaimForCommit` server-side latency in seconds (`prometheus.DefBuckets`), labeled by operation and result code. |
@@ -36,9 +36,9 @@ failed spans additionally set `workflow.error_code` and span status `Error`.
 ### Protocol operation spans (21 routes)
 
 Inbound requests to `claim-plane` are wrapped by `sdkotel.WrapHTTPHandler`
-(creating a server span `POST /workflow.v1/<Operation>` while excluding
-`/healthz`, `/readyz`, and `/metrics`), which parents each protocol operation
-span below:
+(creating a server span `POST /workflow.v1/<Operation>` for matched routes or
+`workflow.v1` for unmatched requests, while excluding `/healthz`, `/readyz`,
+and `/metrics`), which parents each protocol operation span below:
 
 | Plane | Span name | Route |
 | --- | --- | --- |

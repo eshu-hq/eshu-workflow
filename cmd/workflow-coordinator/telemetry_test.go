@@ -7,12 +7,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 
+	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 	"go.opentelemetry.io/otel"
 )
@@ -97,7 +100,7 @@ func TestBootstrapTelemetryCanonicalLogsAndAllSevenMetrics(t *testing.T) {
 	}
 }
 
-func TestRunMainReturnsOneOnInvalidOTLPConfig(t *testing.T) {
+func TestRunMainVersionAndFlagsRunBeforeTelemetryBootstrap(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "127.0.0.1:4317")
 	t.Setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "bogus")
 
@@ -107,7 +110,46 @@ func TestRunMainReturnsOneOnInvalidOTLPConfig(t *testing.T) {
 	}
 	defer func() { _ = out.Close() }()
 
-	if code := runMain([]string{"--version"}, out); code != 1 {
-		t.Fatalf("runMain with invalid OTLP protocol = %d, want 1", code)
+	if code := runMain([]string{"--version"}, out); code != 0 {
+		t.Fatalf("runMain --version with invalid OTLP protocol = %d, want 0", code)
+	}
+	raw, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatalf("read version output: %v", err)
+	}
+	want := fmt.Sprintf("%s %d\n", versionName, workflowv1.ProtocolVersion)
+	if string(raw) != want {
+		t.Fatalf("version output = %q, want %q", raw, want)
+	}
+
+	if code := runMain([]string{"--no-such-flag"}, out); code != 2 {
+		t.Fatalf("runMain invalid flag with invalid OTLP protocol = %d, want 2", code)
+	}
+
+	if code := runMain([]string{"--claim-plane-url", "http://127.0.0.1:1"}, out); code != 1 {
+		t.Fatalf("runMain normal startup with invalid OTLP protocol = %d, want 1", code)
+	}
+}
+
+func TestLogShutdownWarnsOnError(t *testing.T) {
+	var logBuf bytes.Buffer
+	rt := testRuntime(t, &logBuf)
+
+	logShutdown(context.Background(), rt.Logger, func(context.Context) error {
+		return errors.New("otlp flush timeout")
+	})
+
+	var entry map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logBuf.Bytes()), &entry); err != nil {
+		t.Fatalf("unmarshal shutdown warning: %v\nraw: %s", err, logBuf.String())
+	}
+	if entry["severity_text"] != "WARN" {
+		t.Errorf("severity_text = %v, want WARN", entry["severity_text"])
+	}
+	if entry["message"] != "telemetry shutdown failed" {
+		t.Errorf("message = %v, want telemetry shutdown failed", entry["message"])
+	}
+	if entry["error"] != "otlp flush timeout" {
+		t.Errorf("error = %v, want otlp flush timeout", entry["error"])
 	}
 }

@@ -187,6 +187,73 @@ func TestHandlerExcludesHealthReadyMetricsFromOTELHTTP(t *testing.T) {
 	}
 }
 
+// TestHandlerBoundsSpanNamesForUnmatchedPathsAndUnknownMethods proves that
+// unmatched 404 paths, ServeMux canonical redirects, wrong HTTP methods, and
+// arbitrary unknown HTTP methods all collapse to the bounded "workflow.v1"
+// span name instead of leaking raw URL paths or methods into span names.
+func TestHandlerBoundsSpanNamesForUnmatchedPathsAndUnknownMethods(t *testing.T) {
+	sr := installTestTracer(t)
+
+	srv, err := server.New(&fakeStore{}, nil)
+	if err != nil {
+		t.Fatalf("server.New: %v", err)
+	}
+	handler := srv.Handler()
+
+	cases := []struct {
+		name   string
+		method string
+		target string
+	}{
+		{
+			name:   "unmatched_404_path",
+			method: http.MethodPost,
+			target: "/9f1c-random-unmatched-path",
+		},
+		{
+			name:   "non_canonical_redirect_path",
+			method: http.MethodPost,
+			target: "//9f1c-random-redirect-path",
+		},
+		{
+			name:   "wrong_method_known_path",
+			method: http.MethodGet,
+			target: "/workflow.v1/ClaimNext",
+		},
+		{
+			name:   "unknown_method_known_path",
+			method: "ARBITRARYMETHOD",
+			target: "/workflow.v1/ClaimNext",
+		},
+		{
+			name:   "unknown_method_unmatched_path",
+			method: "ARBITRARYMETHOD",
+			target: "/9f1c-random-method-path",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(sr.Ended())
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			handler.ServeHTTP(rec, req)
+
+			ended := sr.Ended()[before:]
+			if len(ended) != 1 {
+				t.Fatalf("emitted %d spans, want 1", len(ended))
+			}
+			gotName := ended[0].Name()
+			if gotName != "workflow.v1" {
+				t.Fatalf("span name = %q, want %q", gotName, "workflow.v1")
+			}
+			if strings.Contains(gotName, "9f1c") || strings.Contains(gotName, "ARBITRARYMETHOD") {
+				t.Fatalf("span name %q leaked raw path or unknown method", gotName)
+			}
+		})
+	}
+}
+
 // TestCommitClaimFactsForwardsChildTraceparentAndTracestate proves that
 // CommitClaimFacts injects a child W3C traceparent (same trace_id, new child
 // span_id) and preserves tracestate on the forwarded request to core.

@@ -327,9 +327,27 @@ func main() {
 	os.Exit(runMain(os.Args[1:], os.Stdout))
 }
 
+func logShutdown(ctx context.Context, logger *slog.Logger, shutdown func(context.Context) error) {
+	if err := shutdown(ctx); err != nil {
+		logger.Warn("telemetry shutdown failed", slog.String("error", err.Error()))
+	}
+}
+
 // runMain is the testable seam behind main: it returns the process exit
 // code instead of exiting so tests can drive every branch.
 func runMain(args []string, stdout *os.File) int {
+	opts, err := parseFlags(args)
+	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "flag parse: %v\n", err)
+		return 2
+	}
+	if opts.showVersion {
+		if _, err := fmt.Fprintf(stdout, "claim-plane %d\n", workflowv1.ProtocolVersion); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "print version: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	rt, err := bootstrapTelemetry(context.Background(), os.Stdout)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "telemetry bootstrap: %v\n", err)
@@ -338,23 +356,10 @@ func runMain(args []string, stdout *os.File) int {
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = rt.Shutdown(ctx)
+		logShutdown(ctx, rt.Logger, rt.Shutdown)
 	}()
-	logger := rt.Logger
-	opts, err := parseFlags(args)
-	if err != nil {
-		logger.Error("flag parse", slog.String("error", err.Error()))
-		return 2
-	}
-	if opts.showVersion {
-		if _, err := fmt.Fprintf(stdout, "claim-plane %d\n", workflowv1.ProtocolVersion); err != nil {
-			logger.Error("print version", slog.String("error", err.Error()))
-			return 1
-		}
-		return 0
-	}
 	if err := run(context.Background(), rt, opts); err != nil {
-		logger.Error("claim-plane failed", slog.String("error", err.Error()))
+		rt.Logger.Error("claim-plane failed", slog.String("error", err.Error()))
 		return 1
 	}
 	return 0
