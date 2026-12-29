@@ -336,21 +336,25 @@ func logShutdown(ctx context.Context, logger *slog.Logger, shutdown func(context
 // runMain is the testable seam behind main: it returns the process exit
 // code instead of exiting so tests can drive every branch.
 func runMain(args []string, stdout *os.File) int {
+	return runMainWithStderr(args, stdout, os.Stderr)
+}
+
+func runMainWithStderr(args []string, stdout *os.File, stderr io.Writer) int {
 	opts, err := parseFlags(args)
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "flag parse: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "flag parse: %v\n", err)
 		return 2
 	}
 	if opts.showVersion {
 		if _, err := fmt.Fprintf(stdout, "claim-plane %d\n", workflowv1.ProtocolVersion); err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "print version: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "print version: %v\n", err)
 			return 1
 		}
 		return 0
 	}
 	rt, err := bootstrapTelemetry(context.Background(), os.Stdout)
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "telemetry bootstrap: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "telemetry bootstrap: %v\n", err)
 		return 1
 	}
 	defer func() {

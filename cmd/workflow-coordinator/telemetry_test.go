@@ -126,8 +126,12 @@ func TestRunMainVersionAndFlagsRunBeforeTelemetryBootstrap(t *testing.T) {
 		t.Fatalf("runMain invalid flag with invalid OTLP protocol = %d, want 2", code)
 	}
 
-	if code := runMain([]string{"--claim-plane-url", "http://127.0.0.1:1"}, out); code != 1 {
+	var errBuf bytes.Buffer
+	if code := runMainWithStderr([]string{"--claim-plane-url", "http://127.0.0.1:1"}, out, &errBuf); code != 1 {
 		t.Fatalf("runMain normal startup with invalid OTLP protocol = %d, want 1", code)
+	}
+	if !strings.Contains(errBuf.String(), "telemetry bootstrap:") {
+		t.Fatalf("stderr = %q, want telemetry bootstrap failure before run()", errBuf.String())
 	}
 }
 
