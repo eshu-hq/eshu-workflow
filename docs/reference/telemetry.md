@@ -33,7 +33,7 @@ Operation and coordinator spans use instrumentation scope
 `eshu-workflow/claim-plane`. Every operation span sets `workflow.operation`;
 failed spans additionally set `workflow.error_code` and span status `Error`.
 
-### Protocol operation spans (21 routes)
+### Protocol operation spans (22 routes)
 
 Inbound requests to `claim-plane` are wrapped by `sdkotel.WrapHTTPHandler`
 (creating a server span `POST /workflow.v1/<Operation>` for matched routes or
@@ -63,6 +63,7 @@ and `/metrics`), which parents each protocol operation span below:
 | Read | `GetRunCompleteness` | `POST /workflow.v1/GetRunCompleteness` |
 | Read | `ListCollectorInstances` | `POST /workflow.v1/ListCollectorInstances` |
 | Read | `QueueDepthSnapshot` | `POST /workflow.v1/QueueDepthSnapshot` |
+| Read | `CoordinatorStatusSnapshot` | `POST /workflow.v1/CoordinatorStatusSnapshot` |
 
 ### Coordinator loop spans (3 loops)
 
