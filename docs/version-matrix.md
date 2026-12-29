@@ -8,9 +8,9 @@ snapshots, honestly labeled, not support guarantees beyond that rule.
 
 Oldest supported equals newest supported: **`workflow.v1`, major 1**.
 The canonical wire contract module is
-`github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`), re-exported by
-`workflowv1/` in this repository for symbol compatibility. Adopting
-`eshu-sdk/workflowv1 v0.1.0` tightens `ClaimMutation.Validate` so non-empty
+`github.com/eshu-hq/eshu-sdk/workflowv1` (pinned in `go.mod`), re-exported by
+`workflowv1/` in this repository for symbol compatibility. Since
+`eshu-sdk/workflowv1 v0.1.0`, `ClaimMutation.Validate` requires non-empty
 `FailureOperation` tokens must match `^[a-z0-9_]{1,128}$` (rejecting
 uppercase, whitespace, or URL-shaped strings).
 There is exactly one protocol generation, pinned by

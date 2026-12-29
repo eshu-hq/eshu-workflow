@@ -59,10 +59,10 @@ flowchart LR
 
 Scope: this is the shared cross-repository platform overview diagram,
 maintained across the companion service repos. The canonical `workflow.v1`
-wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (`v0.1.0`),
-with `workflowv1/` in this repository kept as a thin symbol-compatible
-re-export layer (adopting `v0.1.0`'s `^[a-z0-9_]{1,128}$` validation on
-non-empty `ClaimMutation.FailureOperation`).
+wire contract module is `github.com/eshu-hq/eshu-sdk/workflowv1` (pinned in
+`go.mod`), with `workflowv1/` in this repository kept as a thin
+symbol-compatible re-export layer (preserving `v0.1.0`'s `^[a-z0-9_]{1,128}$`
+validation on non-empty `ClaimMutation.FailureOperation`).
 
 ## When it fits, and when it doesn't
 
@@ -124,7 +124,7 @@ grants, and the fact commit path this service plans work for. Core talks
 to this repo only through the `workflow.v1` protocol, whose canonical
 stdlib-only wire contract lives in
 [`github.com/eshu-hq/eshu-sdk/workflowv1`](https://github.com/eshu-hq/eshu-sdk)
-(`v0.1.0`), never through shared tables. See [eshu-deploy](https://github.com/eshu-hq/eshu-deploy)
+(pinned in `go.mod`), never through shared tables. See [eshu-deploy](https://github.com/eshu-hq/eshu-deploy)
 for deployment wiring, [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md)
 for collector lanes, and the [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
