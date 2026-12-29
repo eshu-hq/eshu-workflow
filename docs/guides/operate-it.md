@@ -52,6 +52,11 @@ Each binary serves `/healthz`, `/readyz`, and `/metrics`
   queue-depth snapshot). Plane down → 503 while `/healthz` stays 200;
   it recovers on its own once the plane answers.
 
+See the [Telemetry reference](../reference/telemetry.md) for all seven
+`workflow_*` Prometheus metrics, OpenTelemetry span names, canonical JSON log
+fields, W3C `traceparent`/`tracestate` propagation, and `OTEL_EXPORTER_OTLP_*`
+environment variables.
+
 ## Troubleshooting
 
 - **Nothing gets planned:** work the gates in order —

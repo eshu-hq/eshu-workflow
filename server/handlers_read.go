@@ -31,6 +31,7 @@ func (srv *Server) serveReportProgress(writer http.ResponseWriter, request *http
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ReportRunProgressRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -58,6 +59,7 @@ func (srv *Server) serveGetRunStatus(writer http.ResponseWriter, request *http.R
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.GetRunStatusRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -86,6 +88,7 @@ func (srv *Server) serveListRuns(writer http.ResponseWriter, request *http.Reque
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ListRunsRequest
 	if !srv.decodeOptional(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -114,6 +117,7 @@ func (srv *Server) serveGetRunCompleteness(writer http.ResponseWriter, request *
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.GetRunCompletenessRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -146,6 +150,7 @@ func (srv *Server) serveListInstances(writer http.ResponseWriter, request *http.
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body struct{}
 	if !srv.decodeOptional(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -172,6 +177,7 @@ func (srv *Server) serveQueueDepth(writer http.ResponseWriter, request *http.Req
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body struct{}
 	if !srv.decodeOptional(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")

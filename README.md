@@ -111,6 +111,7 @@ run, health checks, and the off-by-default switches.
 | [Guides](docs/guides/README.md) | Operate it (probes, gated defaults, troubleshooting); build a client |
 | [Concepts](docs/concepts/README.md) | The protocol, the claim lifecycle, and the boundaries |
 | [Reference](docs/reference/README.md) | Every flag and environment fallback for both binaries, plus the instances file |
+| [Telemetry](docs/reference/telemetry.md) | All 7 `workflow_*` metrics, 21 protocol + 3 coordinator spans, canonical JSON logs, W3C propagation, and OTLP env vars |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, each with a plain-text version |
 | [Version matrix](docs/version-matrix.md) | Which core and service versions may talk, with dated pairing snapshots |
 | [Vulnerability response](docs/vuln-response.md) | How vulnerabilities in this service get found, owned, and handled |

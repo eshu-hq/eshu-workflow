@@ -6,8 +6,8 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,12 +15,29 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 )
 
-func testLogger() *slog.Logger {
-	return slog.New(slog.NewJSONHandler(os.Stdout, nil))
+func testRuntime(t *testing.T, logWriter io.Writer) *sdkotel.ServiceRuntime {
+	t.Helper()
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	rt, err := sdkotel.BootstrapService(context.Background(), sdkotel.ServiceConfig{
+		ServiceName:            serviceName,
+		ServiceNamespace:       serviceNamespace,
+		Component:              serviceComponent,
+		RuntimeRole:            serviceRole,
+		LogWriter:              logWriter,
+		DisableGlobalProviders: true,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap test runtime: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = rt.Shutdown(context.Background())
+	})
+	return rt
 }
 
 // capturedLog records one slog record for tick-path assertions.
@@ -151,7 +168,7 @@ func TestRunRejectsBadQuotasBeforeDialing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if err := run(context.Background(), testLogger(), opts); err == nil {
+	if err := run(context.Background(), testRuntime(t, io.Discard), opts); err == nil {
 		t.Fatalf("run with bad quotas succeeded")
 	}
 }

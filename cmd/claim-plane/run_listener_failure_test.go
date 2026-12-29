@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net"
 	"testing"
 	"time"
@@ -19,11 +20,12 @@ func TestRunReturnsWhenProtocolListenerCannotBind(t *testing.T) {
 	}
 	defer func() { _ = taken.Close() }()
 
+	rt := testRuntime(t, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, quietLogger(), options{
+		done <- run(ctx, rt, options{
 			listen:       taken.Addr().String(),
 			adminListen:  freeAddr(t),
 			databaseURL:  scratchDatabase(t),

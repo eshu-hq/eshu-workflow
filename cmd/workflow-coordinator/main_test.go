@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,8 +16,29 @@ import (
 	"testing"
 	"time"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/eshu-hq/eshu-sdk/workflowv1"
 )
+
+func testRuntime(t *testing.T, logWriter io.Writer) *sdkotel.ServiceRuntime {
+	t.Helper()
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	rt, err := sdkotel.BootstrapService(context.Background(), sdkotel.ServiceConfig{
+		ServiceName:            serviceName,
+		ServiceNamespace:       serviceNamespace,
+		Component:              serviceComponent,
+		RuntimeRole:            serviceRole,
+		LogWriter:              logWriter,
+		DisableGlobalProviders: true,
+	})
+	if err != nil {
+		t.Fatalf("bootstrap test runtime: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = rt.Shutdown(context.Background())
+	})
+	return rt
+}
 
 func TestVersionFlagParses(t *testing.T) {
 	opts, err := parseFlags([]string{"--version"})
@@ -166,10 +186,10 @@ func TestRunDarkModeEndsWithCanceledContext(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer plane.Close()
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	rt := testRuntime(t, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := run(ctx, logger, options{
+	err := run(ctx, rt, options{
 		claimPlaneURL:  plane.URL,
 		adminListen:    "127.0.0.1:0",
 		deploymentMode: "dark",

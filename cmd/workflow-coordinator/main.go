@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,19 +17,34 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/client"
 	"github.com/eshu-hq/eshu-workflow/coordinator"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
 )
 
-// versionName identifies this binary on the --version flag. The protocol
-// major is the compatibility identity: the coordinator speaks workflow
-// major 1 and nothing else.
-const versionName = "workflow-coordinator"
+const (
+	// versionName identifies this binary on the --version flag. The protocol
+	// major is the compatibility identity: the coordinator speaks workflow
+	// major 1 and nothing else.
+	versionName      = "workflow-coordinator"
+	serviceName      = "workflow-coordinator"
+	serviceNamespace = "eshu"
+	serviceComponent = "workflow-coordinator"
+	serviceRole      = "coordinator"
+)
+
+func bootstrapTelemetry(ctx context.Context, logWriter io.Writer) (*sdkotel.ServiceRuntime, error) {
+	return sdkotel.BootstrapService(ctx, sdkotel.ServiceConfig{
+		ServiceName:      serviceName,
+		ServiceNamespace: serviceNamespace,
+		ServiceVersion:   fmt.Sprintf("v%d", workflowv1.ProtocolVersion),
+		Component:        serviceComponent,
+		RuntimeRole:      serviceRole,
+		LogWriter:        logWriter,
+	})
+}
 
 type options struct {
 	claimPlaneURL            string
@@ -100,7 +116,8 @@ func loadInstances(path string) ([]workflowv1.DesiredCollectorInstance, error) {
 	return instances, nil
 }
 
-func run(ctx context.Context, logger *slog.Logger, opts options) error {
+func run(ctx context.Context, rt *sdkotel.ServiceRuntime, opts options) error {
+	logger := rt.Logger
 	plane, err := client.New(opts.claimPlaneURL)
 	if err != nil {
 		return err
@@ -109,8 +126,7 @@ func run(ctx context.Context, logger *slog.Logger, opts options) error {
 	if err != nil {
 		return err
 	}
-	registry := prometheus.NewRegistry()
-	instruments := telemetry.NewInstruments(registry)
+	instruments := telemetry.NewInstruments(rt.Registry)
 	svc := coordinator.Service{
 		Config: coordinator.Config{
 			DeploymentMode:           opts.deploymentMode,
@@ -132,7 +148,7 @@ func run(ctx context.Context, logger *slog.Logger, opts options) error {
 	}
 
 	adminMux := http.NewServeMux()
-	adminMux.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	adminMux.Handle("/metrics", rt.MetricsHandler())
 	adminMux.HandleFunc("/healthz", func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 		_, _ = writer.Write([]byte("ok"))
@@ -173,30 +189,43 @@ func main() {
 	os.Exit(runMain(os.Args[1:], os.Stdout))
 }
 
+func logShutdown(ctx context.Context, logger *slog.Logger, shutdown func(context.Context) error) {
+	if err := shutdown(ctx); err != nil {
+		logger.Warn("telemetry shutdown failed", slog.String("error", err.Error()))
+	}
+}
+
 // runMain is the testable seam behind main: it returns the process exit
 // code instead of exiting so tests can drive every branch.
 func runMain(args []string, stdout *os.File) int {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	shutdown := telemetry.InstallLogExporter(logger)
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = shutdown(ctx)
-	}()
+	return runMainWithStderr(args, stdout, os.Stderr)
+}
+
+func runMainWithStderr(args []string, stdout *os.File, stderr io.Writer) int {
 	opts, err := parseFlags(args)
 	if err != nil {
-		logger.Error("flag parse", slog.String("error", err.Error()))
+		_, _ = fmt.Fprintf(stderr, "flag parse: %v\n", err)
 		return 2
 	}
 	if opts.showVersion {
 		if _, err := fmt.Fprintf(stdout, "%s %d\n", versionName, workflowv1.ProtocolVersion); err != nil {
-			logger.Error("print version", slog.String("error", err.Error()))
+			_, _ = fmt.Fprintf(stderr, "print version: %v\n", err)
 			return 1
 		}
 		return 0
 	}
-	if err := run(context.Background(), logger, opts); err != nil {
-		logger.Error("workflow-coordinator failed", slog.String("error", err.Error()))
+	rt, err := bootstrapTelemetry(context.Background(), os.Stdout)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "telemetry bootstrap: %v\n", err)
+		return 1
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		logShutdown(ctx, rt.Logger, rt.Shutdown)
+	}()
+	if err := run(context.Background(), rt, opts); err != nil {
+		rt.Logger.Error("workflow-coordinator failed", slog.String("error", err.Error()))
 		return 1
 	}
 	return 0

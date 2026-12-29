@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"strings"
 	"testing"
 )
@@ -26,13 +27,13 @@ func TestParseFlagsAcceptsCoreCommitURL(t *testing.T) {
 
 	// A malformed non-empty URL is a startup error, never a silent dark
 	// boot: run rejects it before dialing the database.
-	if err := run(context.Background(), testLogger(), options{
+	if err := run(context.Background(), testRuntime(t, io.Discard), options{
 		databaseURL:   "postgres://localhost:5432/x?sslmode=disable",
 		coreCommitURL: "gopher://core",
 	}); err == nil {
 		t.Fatal("malformed core commit URL accepted")
 	}
-	if err := run(context.Background(), testLogger(), options{
+	if err := run(context.Background(), testRuntime(t, io.Discard), options{
 		databaseURL:   "postgres://localhost:5432/x?sslmode=disable",
 		coreCommitURL: "http://core:8080",
 	}); err == nil || strings.Contains(err.Error(), "core commit") {
@@ -55,7 +56,7 @@ func TestParseFlagsAcceptsCoreCommitURL(t *testing.T) {
 // a URL no parser accepts: the proxy never boots with a target it cannot
 // even parse, instead of failing later at the first forward.
 func TestRunRejectsUnparseableCoreCommitURL(t *testing.T) {
-	err := run(context.Background(), testLogger(), options{
+	err := run(context.Background(), testRuntime(t, io.Discard), options{
 		databaseURL:   "postgres://localhost:5432/x?sslmode=disable",
 		coreCommitURL: "http://[::1",
 	})

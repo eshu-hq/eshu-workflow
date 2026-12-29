@@ -21,6 +21,7 @@ func (srv *Server) serveClaimNext(writer http.ResponseWriter, request *http.Requ
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ClaimNextRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -42,7 +43,7 @@ func (srv *Server) serveClaimNext(writer http.ResponseWriter, request *http.Requ
 		// Idle queue: the contract forbids an unissued response without
 		// a deferral, so idleness is a 404, never an empty 200.
 		srv.Instruments.ObserveClaim("idle", "")
-		srv.logger.Info("claim next idle",
+		srv.logger.InfoContext(ctx, "claim next idle",
 			slog.String("collector_kind", string(body.Selector.CollectorKind)),
 			slog.String("collector_instance_id", body.Selector.CollectorInstanceID),
 			slog.String("degraded_reason", resp.DegradedReason))
@@ -57,7 +58,7 @@ func (srv *Server) serveClaimNext(writer http.ResponseWriter, request *http.Requ
 	} else {
 		srv.Instruments.ObserveClaim("deferred", string(resp.Deferral.Signal))
 	}
-	srv.logger.Info("claim next",
+	srv.logger.InfoContext(ctx, "claim next",
 		slog.String("collector_kind", string(body.Selector.CollectorKind)),
 		slog.String("claim_id", body.Selector.ClaimID),
 		slog.Bool("issued", resp.Issued),
@@ -82,6 +83,7 @@ func (srv *Server) serveCheckClaimPacing(writer http.ResponseWriter, request *ht
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.CheckClaimPacingRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -114,6 +116,7 @@ func (srv *Server) serveMutation(
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.ClaimMutation
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -130,7 +133,7 @@ func (srv *Server) serveMutation(
 		return
 	}
 	srv.Instruments.ObserveMutation(operation, "ok")
-	srv.logger.Info("claim mutation",
+	srv.logger.InfoContext(ctx, "claim mutation",
 		slog.String("operation", operation),
 		slog.String("claim_id", body.ClaimID),
 		slog.Int64("fencing_token", body.FencingToken))
@@ -165,6 +168,7 @@ func (srv *Server) servePin(writer http.ResponseWriter, request *http.Request) {
 	}
 	ctx, span := telemetry.Start(request.Context(), operation)
 	defer span.End()
+	inv.ctx = ctx
 	var body workflowv1.CommitPinRequest
 	if !srv.decode(inv, operation, &body) {
 		telemetry.Fail(span, workflowv1.CodeInvalid, "decode")
@@ -186,7 +190,7 @@ func (srv *Server) servePin(writer http.ResponseWriter, request *http.Request) {
 	}
 	srv.Instruments.ObservePin("pinned")
 	srv.Instruments.ObservePinLatency(operation, "ok", time.Since(start).Seconds())
-	srv.logger.Info("commit pin",
+	srv.logger.InfoContext(ctx, "commit pin",
 		slog.String("claim_id", body.ClaimID),
 		slog.String("commit_id", resp.CommitID))
 	srv.answer(inv, operation, resp)

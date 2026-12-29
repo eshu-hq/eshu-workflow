@@ -14,8 +14,10 @@ import (
 	"strings"
 	"time"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // maxBodyBytes bounds one protocol request body.
@@ -58,6 +60,7 @@ type Server struct {
 	logger      *slog.Logger
 	Instruments *telemetry.Instruments
 	mux         *http.ServeMux
+	patterns    map[string]struct{}
 	// commitCoreURL and commitClient forward CommitClaimFacts bodies to
 	// core byte-for-byte. Both unset is the dark default: the route
 	// fails closed until the command configures a core target.
@@ -96,41 +99,86 @@ func New(store ClaimStore, logger *slog.Logger) (*Server, error) {
 	if store == nil {
 		return nil, fmt.Errorf("claim store is required")
 	}
-	srv := &Server{store: store, logger: telemetry.Logger(logger), mux: http.NewServeMux()}
-	srv.mux.HandleFunc("POST /workflow.v1/ClaimNext", srv.serveClaimNext)
-	srv.mux.HandleFunc("POST /workflow.v1/CheckClaimPacing", srv.serveCheckClaimPacing)
-	srv.mux.HandleFunc("POST /workflow.v1/HeartbeatClaim", srv.serveHeartbeat)
-	srv.mux.HandleFunc("POST /workflow.v1/CompleteClaim", srv.serveComplete)
-	srv.mux.HandleFunc("POST /workflow.v1/ReleaseClaim", srv.serveRelease)
-	srv.mux.HandleFunc("POST /workflow.v1/FailClaimRetryable", srv.serveFailRetryable)
-	srv.mux.HandleFunc("POST /workflow.v1/FailClaimTerminal", srv.serveFailTerminal)
-	srv.mux.HandleFunc("POST /workflow.v1/ValidateAndPinClaimForCommit", srv.servePin)
-	srv.mux.HandleFunc("POST /workflow.v1/CommitClaimFacts", srv.serveCommitClaimFacts)
-	srv.mux.HandleFunc("POST /workflow.v1/CreateRun", srv.serveCreateRun)
-	srv.mux.HandleFunc("POST /workflow.v1/EnqueueWorkItems", srv.serveEnqueueWorkItems)
-	srv.mux.HandleFunc("POST /workflow.v1/ReconcileCollectorInstances", srv.serveReconcileCollectorInstances)
-	srv.mux.HandleFunc("POST /workflow.v1/UpsertCompletenessStates", srv.serveUpsertCompletenessStates)
-	srv.mux.HandleFunc("POST /workflow.v1/ReconcileWorkflowRuns", srv.serveReconcileWorkflowRuns)
-	srv.mux.HandleFunc("POST /workflow.v1/ReapExpiredClaims", srv.serveReapExpiredClaims)
-	srv.mux.HandleFunc("POST /workflow.v1/ReportRunProgress", srv.serveReportProgress)
-	srv.mux.HandleFunc("POST /workflow.v1/GetRunStatus", srv.serveGetRunStatus)
-	srv.mux.HandleFunc("POST /workflow.v1/ListRuns", srv.serveListRuns)
-	srv.mux.HandleFunc("POST /workflow.v1/GetRunCompleteness", srv.serveGetRunCompleteness)
-	srv.mux.HandleFunc("POST /workflow.v1/ListCollectorInstances", srv.serveListInstances)
-	srv.mux.HandleFunc("POST /workflow.v1/QueueDepthSnapshot", srv.serveQueueDepth)
+	srv := &Server{
+		store:    store,
+		logger:   telemetry.Logger(logger),
+		mux:      http.NewServeMux(),
+		patterns: make(map[string]struct{}, 21),
+	}
+	srv.handle("POST /workflow.v1/ClaimNext", srv.serveClaimNext)
+	srv.handle("POST /workflow.v1/CheckClaimPacing", srv.serveCheckClaimPacing)
+	srv.handle("POST /workflow.v1/HeartbeatClaim", srv.serveHeartbeat)
+	srv.handle("POST /workflow.v1/CompleteClaim", srv.serveComplete)
+	srv.handle("POST /workflow.v1/ReleaseClaim", srv.serveRelease)
+	srv.handle("POST /workflow.v1/FailClaimRetryable", srv.serveFailRetryable)
+	srv.handle("POST /workflow.v1/FailClaimTerminal", srv.serveFailTerminal)
+	srv.handle("POST /workflow.v1/ValidateAndPinClaimForCommit", srv.servePin)
+	srv.handle("POST /workflow.v1/CommitClaimFacts", srv.serveCommitClaimFacts)
+	srv.handle("POST /workflow.v1/CreateRun", srv.serveCreateRun)
+	srv.handle("POST /workflow.v1/EnqueueWorkItems", srv.serveEnqueueWorkItems)
+	srv.handle("POST /workflow.v1/ReconcileCollectorInstances", srv.serveReconcileCollectorInstances)
+	srv.handle("POST /workflow.v1/UpsertCompletenessStates", srv.serveUpsertCompletenessStates)
+	srv.handle("POST /workflow.v1/ReconcileWorkflowRuns", srv.serveReconcileWorkflowRuns)
+	srv.handle("POST /workflow.v1/ReapExpiredClaims", srv.serveReapExpiredClaims)
+	srv.handle("POST /workflow.v1/ReportRunProgress", srv.serveReportProgress)
+	srv.handle("POST /workflow.v1/GetRunStatus", srv.serveGetRunStatus)
+	srv.handle("POST /workflow.v1/ListRuns", srv.serveListRuns)
+	srv.handle("POST /workflow.v1/GetRunCompleteness", srv.serveGetRunCompleteness)
+	srv.handle("POST /workflow.v1/ListCollectorInstances", srv.serveListInstances)
+	srv.handle("POST /workflow.v1/QueueDepthSnapshot", srv.serveQueueDepth)
 	return srv, nil
 }
 
-// Handler returns the protocol mux.
+func (srv *Server) handle(pattern string, fn http.HandlerFunc) {
+	srv.patterns[pattern] = struct{}{}
+	srv.mux.HandleFunc(pattern, fn)
+}
+
+// formatSpanName bounds server span cardinality to registered route patterns.
+// Unmatched paths, unsupported HTTP methods, and ServeMux canonical redirects
+// fall back to operation so raw request paths or arbitrary methods never mint
+// span names.
+func (srv *Server) formatSpanName(operation string, r *http.Request) string {
+	if _, pattern := srv.mux.Handler(r); pattern != "" {
+		if _, ok := srv.patterns[pattern]; ok {
+			return pattern
+		}
+	}
+	return operation
+}
+
+// Handler returns the protocol mux wrapped with OpenTelemetry HTTP
+// instrumentation so inbound W3C trace context parents every operation
+// span while health, readiness, and metrics paths remain excluded.
 func (srv *Server) Handler() http.Handler {
-	return srv.mux
+	return sdkotel.WrapHTTPHandler(
+		srv.mux,
+		"workflow.v1",
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			switch r.URL.Path {
+			case "/healthz", "/readyz", "/metrics":
+				return false
+			default:
+				return true
+			}
+		}),
+		otelhttp.WithSpanNameFormatter(srv.formatSpanName),
+	)
 }
 
 // request envelope for a handler invocation.
 type invocation struct {
+	ctx     context.Context
 	writer  http.ResponseWriter
 	request *http.Request
 	start   time.Time
+}
+
+func (inv invocation) context() context.Context {
+	if inv.ctx != nil {
+		return inv.ctx
+	}
+	return inv.request.Context()
 }
 
 // begin enforces the version header before any store call. It reports
@@ -179,7 +227,7 @@ func (srv *Server) decodeOptional(inv invocation, operation string, value any) b
 func (srv *Server) answer(inv invocation, operation string, value any) {
 	inv.writer.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(inv.writer).Encode(value); err != nil {
-		srv.logger.Error("encode response",
+		srv.logger.ErrorContext(inv.context(), "encode response",
 			slog.String("operation", operation), slog.String("error", err.Error()))
 	}
 }
@@ -190,7 +238,7 @@ func (srv *Server) answer(inv invocation, operation string, value any) {
 func (srv *Server) fail(inv invocation, operation string, err error) {
 	var proto *workflowv1.ProtocolError
 	if !errors.As(err, &proto) {
-		srv.logger.Error("protocol handler error",
+		srv.logger.ErrorContext(inv.context(), "protocol handler error",
 			slog.String("operation", operation), slog.String("error", err.Error()))
 		proto = &workflowv1.ProtocolError{Code: "internal", Message: "internal error"}
 	}

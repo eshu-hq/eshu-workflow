@@ -134,10 +134,11 @@ func TestRunServesProtocolAndAdminThenShutsDownCleanly(t *testing.T) {
 		requeueDelay: time.Second,
 		quotas:       "jira=5",
 	}
+	rt := testRuntime(t, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, quietLogger(), opts) }()
+	go func() { done <- run(ctx, rt, opts) }()
 
 	admin := "http://" + opts.adminListen
 	waitFor(t, "readyz to report ready", func() bool {
@@ -189,14 +190,14 @@ func TestRunFailsOnUnreachableDatabase(t *testing.T) {
 		reapInterval: time.Second,
 		reapLimit:    1,
 	}
-	err := run(ctx, quietLogger(), opts)
+	err := run(ctx, testRuntime(t, io.Discard), opts)
 	if err == nil || !strings.Contains(err.Error(), "claim-plane database") {
 		t.Fatalf("run = %v, want a claim-plane database error", err)
 	}
 }
 
 func TestRunRejectsMalformedDatabaseURL(t *testing.T) {
-	err := run(context.Background(), quietLogger(), options{databaseURL: "postgres://%zz"})
+	err := run(context.Background(), testRuntime(t, io.Discard), options{databaseURL: "postgres://%zz"})
 	if err == nil || !strings.Contains(err.Error(), "parse claim-plane database config") {
 		t.Fatalf("run = %v, want a parse error", err)
 	}
@@ -211,7 +212,7 @@ func TestRunRejectsInvalidPacingConfig(t *testing.T) {
 	// Half-configured pacing is a misconfiguration the process must refuse
 	// to start with, not a silent default.
 	opts.pacing = workflowv1.ClaimPacingConfig{DomainHigh: 10}
-	err := run(context.Background(), quietLogger(), opts)
+	err := run(context.Background(), testRuntime(t, io.Discard), opts)
 	if err == nil || !strings.Contains(err.Error(), "configure") {
 		t.Fatalf("run = %v, want a configure error", err)
 	}

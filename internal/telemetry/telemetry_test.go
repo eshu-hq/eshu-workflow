@@ -4,12 +4,16 @@
 package telemetry_test
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/eshu-hq/eshu-workflow/internal/telemetry"
@@ -110,14 +114,51 @@ func TestSpansRoundTrip(t *testing.T) {
 	_ = ctx
 }
 
-func TestLogExporterInstallAndShutdown(t *testing.T) {
-	shutdown := telemetry.InstallLogExporter(nil)
-	ctx, span := telemetry.Start(context.Background(), "ExportOp")
-	span.End()
-	if err := shutdown(context.Background()); err != nil {
-		t.Fatalf("shutdown: %v", err)
+func TestInstrumentsOnBootstrapRegistryExposesAllSevenMetrics(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	rt, err := sdkotel.BootstrapService(context.Background(), sdkotel.ServiceConfig{
+		ServiceName:            "workflow-claim-plane",
+		ServiceNamespace:       "eshu",
+		LogWriter:              &bytes.Buffer{},
+		DisableGlobalProviders: true,
+	})
+	if err != nil {
+		t.Fatalf("BootstrapService: %v", err)
 	}
-	_ = ctx
+	defer func() {
+		if err := rt.Shutdown(context.Background()); err != nil {
+			t.Fatalf("Shutdown: %v", err)
+		}
+	}()
+
+	ins := telemetry.NewInstruments(rt.Registry)
+	ins.ObserveClaim("issued", "")
+	ins.ObserveMutation("ClaimNext", "ok")
+	ins.ObservePin("pinned")
+	ins.ObservePinLatency("ValidateAndPinClaimForCommit", "ok", 0.005)
+	ins.ObserveReap(1)
+	ins.ObserveDegraded("quota_floor")
+	ins.ObserveDepth("jira", "pending", 4)
+
+	rec := httptest.NewRecorder()
+	rt.MetricsHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /metrics status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, name := range []string{
+		"workflow_claim_grants_total",
+		"workflow_claim_mutations_total",
+		"workflow_commit_pins_total",
+		"workflow_commit_pin_duration_seconds",
+		"workflow_claim_reaps_total",
+		"workflow_claim_degraded_total",
+		"workflow_queue_depth",
+	} {
+		if !strings.Contains(body, name) {
+			t.Errorf("/metrics missing %q", name)
+		}
+	}
 }
 
 func TestLoggerDefaultsToDiscardAndKeepsExplicitLogger(t *testing.T) {
