@@ -8,9 +8,9 @@
 # inner names appear as `lanes / <lane>`.
 #
 # Lane bodies come from
-# eshu-hq/.github/.github/workflows/go-collector-ci.yml pinned to the merge
-# commit of the opt-in Postgres bootstrap (eshu-hq/.github#12, "v2+postgres";
-# the commit SHA, never a mutable tag). Each run-* input below keys on the
+# eshu-hq/.github/.github/workflows/go-collector-ci.yml pinned to commit
+# 84ec542767d3c917279e78f09f7a8b15092ce055 (v3 with docs-check and opt-in
+# Postgres bootstrap from eshu-hq/.github#12/#32; never a mutable tag). Each run-* input below keys on the
 # same path classes the retired inline lane used in its `if:`.
 # `changes` has no `if:` guard on purpose: every lane needs it, so skipping
 # it on a schedule run would skip every lane.
@@ -70,7 +70,7 @@
 # action runs inside the reusable at its pin):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   eshu-hq/.github go-collector-ci      f52630d858905cb54afa00125fb87b6bb5555cd1
+#   eshu-hq/.github go-collector-ci v3   84ec542767d3c917279e78f09f7a8b15092ce055
 
 name: ci
 
@@ -147,7 +147,7 @@ jobs:
     needs: [changes]
     # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
     # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@f52630d858905cb54afa00125fb87b6bb5555cd1 # v2+postgres
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
     with:
       module: eshu-workflow
       go-version-file: go.mod
