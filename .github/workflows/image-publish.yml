@@ -18,14 +18,17 @@
 # guard exists here. Main-branch images get the same provenance, cosign,
 # SBOM, and attestation hardening as tag images.
 #
-# Docker action versions mirror the monolith docker-publish.yml (proven):
-#   docker/setup-buildx-action v4
-#   docker/login-action v4
-#   docker/metadata-action v6
-#   docker/build-push-action v7
-# Those pins stay on their majors. The provenance/cosign/SBOM/attestation
-# steps are new here, so they use the SHA pins copied from the
-# eshu-collector-tempo release template.
+# Pinned actions (re-verify with git ls-remote when auditing; Dependabot
+# github-actions proposes bumps, weekly grouped):
+#   actions/checkout v7.0.1                3d3c42e5aac5ba805825da76410c181273ba90b1
+#   docker/setup-buildx-action v4.4.1      f87e5991a6d7451dcb8d9637bfbc97413f497069
+#   docker/login-action v4.8.0             8aa5831fb8d48d8f76594c7ddde61ae58019f550
+#   docker/metadata-action v6.2.0          dc802804100637a589fabce1cb79ff13a1411302
+#   docker/build-push-action v7.4.0        c3c9e263c25d99ce0380d002d59b67737d91b0dc
+#   actions/attest-build-provenance v4.2.2 4d101475d8b20a2381f78447822ac1eab6504dd8
+#   sigstore/cosign-installer v4.1.4       881c63bd87e38389154debd8331404ce7ca8a3ab
+#   anchore/sbom-action v0.24.4            dfcb83b97731532d72be422cbc51ee64adb6fd56
+#   actions/attest v4.2.2                  1e69f48acb82d1966a394da916b4c1698aa569d6
 
 name: image-publish
 
@@ -83,9 +86,9 @@ jobs:
             exit 1
           fi
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -93,7 +96,7 @@ jobs:
       - name: Extract tag image metadata
         id: meta-tag
         if: github.ref_type == 'tag'
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -101,7 +104,7 @@ jobs:
       - name: Extract branch image metadata
         id: meta-branch
         if: github.ref_type == 'branch'
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -110,7 +113,7 @@ jobs:
             type=sha,prefix=sha-,format=long
       - name: Build and push
         id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ./Dockerfile

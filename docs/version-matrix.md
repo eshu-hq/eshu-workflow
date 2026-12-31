@@ -34,12 +34,14 @@ needs a v1/v2 row and a migration note.
 | --- | --- | --- | --- |
 | `v0.1.0` | `09e23b93` | 2026-10-28 | v1 (verified at tag) |
 | `v0.1.1` | `8311ed69` | 2026-11-01 | v1 (verified at tag) |
+| `v0.2.0` | `38b15299` | 2026-11-06 | v1 (verified at tag) |
+| `v0.3.0` | `e860af18` | 2026-12-25 | v1 (verified at tag) |
 
 `image-publish.yml` publishes `ghcr.io/eshu-hq/eshu-workflow`: pushes
 to `main` publish the moving `:main`/`:latest` plus immutable
 `:sha-<long-sha>` tags; a version-tag push publishes exactly that tag.
-No GitHub Releases have been cut for these tags (observed 2026-11-05);
-deploy pins use digests, never hand-typed tags.
+GitHub Releases are published starting at `v0.2.0` (`v0.1.0` and `v0.1.1`
+are tag-only); deploy pins use digests, never hand-typed tags.
 
 ## Dated build-pair snapshots
 
