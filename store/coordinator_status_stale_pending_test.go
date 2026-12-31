@@ -63,8 +63,11 @@ func TestCoordinatorStatusSnapshotExcludesStaleAndInactivePendingItems(t *testin
 		t.Fatalf("reconcile instances: %v", err)
 	}
 
-	// Isolate the single-flag states enabled=false (alone) and
-	// deactivated_at IS NOT NULL (alone) so every OR branch is proven.
+	// Direct SQL updates synthesize single-flag states (enabled=false alone,
+	// and deactivated_at IS NOT NULL alone) for SQL-level defence-in-depth
+	// verification of every OR branch in activeCollectorInstancePendingGuard;
+	// ReconcileInstances clears deactivated_at on activation so that state is
+	// not produced by the reconciler alone.
 	if _, err := pool.Exec(ctx, `
 UPDATE collector_instances
 SET enabled = FALSE, claims_enabled = TRUE, deactivated_at = NULL
@@ -252,5 +255,181 @@ func TestCoordinatorStatusSnapshotStalePendingOnlyReportsZeroAndRespectsSevenDay
 	bp := findBackpressureRow(boundarySnap.CollectorBackpressure, "jira", "jira-active")
 	if bp == nil || bp.Pending != 1 {
 		t.Fatalf("boundary jira-active backpressure = %+v, want pending=1", bp)
+	}
+}
+
+func findRegistryCollectorRow(
+	rows []workflowv1.RegistryCollectorWorkCounts,
+	kind workflowv1.CollectorKind,
+) *workflowv1.RegistryCollectorWorkCounts {
+	for i := range rows {
+		if rows[i].CollectorKind == kind {
+			return &rows[i]
+		}
+	}
+	return nil
+}
+
+func findRegistryMetadataTarget(
+	rows []workflowv1.RegistryMetadataEcosystemCounts,
+	ecosystem string,
+) *workflowv1.RegistryMetadataEcosystemCounts {
+	for i := range rows {
+		if rows[i].Ecosystem == ecosystem {
+			return &rows[i]
+		}
+	}
+	return nil
+}
+
+func TestCoordinatorStatusSnapshotUndeclaredInstancePendingGraceWindow(t *testing.T) {
+	st, ctx := openFreshStore(t)
+	now := time.Date(2026, 12, 31, 5, 0, 0, 0, time.UTC)
+
+	// Intentionally never reconcile "jira-undeclared" in collector_instances:
+	// NOT EXISTS parity with Eshu core retains undeclared pending rows for the
+	// 7-day grace window (startup before ReconcileInstances) and ages them out
+	// once older than 7 days.
+	runID := seedRun(t, ctx, st)
+	makeUndeclared := func(id string, createdAt time.Time) workflowv1.WorkItem {
+		return workflowv1.WorkItem{
+			WorkItemID:          id,
+			RunID:               runID,
+			CollectorKind:       "jira",
+			CollectorInstanceID: "jira-undeclared",
+			SourceSystem:        "jira",
+			ScopeID:             "scope-" + id,
+			AcceptanceUnitID:    "au-" + id,
+			SourceRunID:         "sr-" + id,
+			GenerationID:        "gen-" + id,
+			Status:              workflowv1.WorkItemStatusPending,
+			CreatedAt:           createdAt,
+			UpdatedAt:           createdAt,
+		}
+	}
+
+	if _, err := st.Enqueue(ctx, []workflowv1.WorkItem{
+		makeUndeclared("undeclared-recent", now.Add(-30*time.Minute)),
+		makeUndeclared("undeclared-stale", now.Add(-8*24*time.Hour)),
+	}); err != nil {
+		t.Fatalf("enqueue undeclared items: %v", err)
+	}
+
+	snap, err := st.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{}, now)
+	if err != nil {
+		t.Fatalf("CoordinatorStatusSnapshot: %v", err)
+	}
+	if got := workItemStatusCount(snap.WorkItemStatusCounts, "pending"); got != 1 {
+		t.Fatalf("undeclared pending count = %d, want 1 (recent retained, >7d excluded; counts=%+v)",
+			got, snap.WorkItemStatusCounts)
+	}
+	wantAge := (30 * time.Minute).Seconds()
+	if math.Abs(snap.OldestPendingAgeSeconds-wantAge) > 1.0 {
+		t.Fatalf("undeclared oldest_pending_age_seconds = %v, want %v (+/- 1s)",
+			snap.OldestPendingAgeSeconds, wantAge)
+	}
+	bp := findBackpressureRow(snap.CollectorBackpressure, "jira", "jira-undeclared")
+	if bp == nil || bp.Pending != 1 {
+		t.Fatalf("undeclared backpressure = %+v, want pending=1", bp)
+	}
+}
+
+func TestCoordinatorStatusSnapshotRegistryActiveScopesAndStaleTargetsFilterPending(t *testing.T) {
+	st, ctx := openFreshStore(t)
+	now := time.Date(2026, 12, 31, 5, 0, 0, 0, time.UTC)
+
+	if err := st.ReconcileInstances(ctx, now, []workflowv1.DesiredCollectorInstance{
+		{
+			InstanceID: "pkg-active", CollectorKind: "package_registry",
+			Mode: workflowv1.CollectorModeScheduled, Enabled: true, ClaimsEnabled: true,
+		},
+		{
+			InstanceID: "pkg-disabled", CollectorKind: "package_registry",
+			Mode: workflowv1.CollectorModeScheduled, Enabled: false, ClaimsEnabled: false,
+		},
+		{
+			InstanceID: "pkg-no-claims", CollectorKind: "package_registry",
+			Mode: workflowv1.CollectorModeScheduled, Enabled: true, ClaimsEnabled: false,
+		},
+	}); err != nil {
+		t.Fatalf("reconcile package_registry instances: %v", err)
+	}
+
+	runID := seedRun(t, ctx, st)
+	makePkgPending := func(id, inst, eco string, age time.Duration) workflowv1.WorkItem {
+		at := now.Add(-age)
+		return workflowv1.WorkItem{
+			WorkItemID:          id,
+			RunID:               runID,
+			CollectorKind:       "package_registry",
+			CollectorInstanceID: inst,
+			SourceSystem:        eco,
+			ScopeID:             eco + ":" + id,
+			AcceptanceUnitID:    "au-" + id,
+			SourceRunID:         "sr-" + id,
+			GenerationID:        "gen-" + id,
+			ClaimEcosystem:      eco,
+			Status:              workflowv1.WorkItemStatusPending,
+			CreatedAt:           at,
+			UpdatedAt:           at,
+		}
+	}
+
+	// Enqueue only disabled, non-claiming, and >7d-stale pending items (all >24h old).
+	if _, err := st.Enqueue(ctx, []workflowv1.WorkItem{
+		makePkgPending("disabled-30h", "pkg-disabled", "npm", 30*time.Hour),
+		makePkgPending("noclaims-30h", "pkg-no-claims", "npm", 30*time.Hour),
+		makePkgPending("active-8d", "pkg-active", "pypi", 8*24*time.Hour),
+	}); err != nil {
+		t.Fatalf("enqueue inactive/stale registry pending items: %v", err)
+	}
+
+	snap, err := st.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{}, now)
+	if err != nil {
+		t.Fatalf("CoordinatorStatusSnapshot (inactive/stale only): %v", err)
+	}
+	if got := workItemStatusCount(snap.WorkItemStatusCounts, "pending"); got != 0 {
+		t.Fatalf("inactive/stale pending count = %d, want 0 (counts=%+v)", got, snap.WorkItemStatusCounts)
+	}
+	pkgRow := findRegistryCollectorRow(snap.RegistryCollectors, "package_registry")
+	if pkgRow == nil || pkgRow.ActiveScopes != 0 {
+		t.Fatalf("inactive/stale package_registry row = %+v, want active_scopes=0", pkgRow)
+	}
+	npmTarget := findRegistryMetadataTarget(snap.RegistryMetadataTargets, "npm")
+	if npmTarget == nil || npmTarget.Planned != 2 || npmTarget.Stale != 0 {
+		t.Fatalf("inactive/stale npm target = %+v, want planned=2 stale=0", npmTarget)
+	}
+	pypiTarget := findRegistryMetadataTarget(snap.RegistryMetadataTargets, "pypi")
+	if pypiTarget == nil || pypiTarget.Planned != 1 || pypiTarget.Stale != 0 {
+		t.Fatalf("inactive/stale pypi target = %+v, want planned=1 stale=0", pypiTarget)
+	}
+
+	// Add one active recent (<7d, >24h) package_registry pending item.
+	if _, err := st.Enqueue(ctx, []workflowv1.WorkItem{
+		makePkgPending("active-30h", "pkg-active", "cargo", 30*time.Hour),
+	}); err != nil {
+		t.Fatalf("enqueue active registry pending item: %v", err)
+	}
+
+	activeSnap, err := st.CoordinatorStatusSnapshot(ctx, workflowv1.CoordinatorStatusSnapshotRequest{}, now)
+	if err != nil {
+		t.Fatalf("CoordinatorStatusSnapshot (with active item): %v", err)
+	}
+	if got := workItemStatusCount(activeSnap.WorkItemStatusCounts, "pending"); got != 1 {
+		t.Fatalf("active pending count = %d, want 1", got)
+	}
+	activePkgRow := findRegistryCollectorRow(activeSnap.RegistryCollectors, "package_registry")
+	if activePkgRow == nil || activePkgRow.ActiveScopes != 1 {
+		t.Fatalf("active package_registry row = %+v, want active_scopes=1", activePkgRow)
+	}
+	cargoTarget := findRegistryMetadataTarget(activeSnap.RegistryMetadataTargets, "cargo")
+	if cargoTarget == nil || cargoTarget.Planned != 1 || cargoTarget.Stale != 1 {
+		t.Fatalf("active cargo target = %+v, want planned=1 stale=1", cargoTarget)
+	}
+	if npmAfter := findRegistryMetadataTarget(activeSnap.RegistryMetadataTargets, "npm"); npmAfter == nil || npmAfter.Stale != 0 {
+		t.Fatalf("npm target after active enqueue = %+v, want stale=0", npmAfter)
+	}
+	if pypiAfter := findRegistryMetadataTarget(activeSnap.RegistryMetadataTargets, "pypi"); pypiAfter == nil || pypiAfter.Stale != 0 {
+		t.Fatalf("pypi target after active enqueue = %+v, want stale=0", pypiAfter)
 	}
 }

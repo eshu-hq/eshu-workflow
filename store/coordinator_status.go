@@ -13,11 +13,28 @@ import (
 	workflowv1 "github.com/eshu-hq/eshu-sdk/workflowv1"
 )
 
-const maxRecentFailureWindowSeconds = math.MaxInt64 / int64(time.Second)
-
 const (
+	maxRecentFailureWindowSeconds = math.MaxInt64 / int64(time.Second)
+
+	// pendingRetentionDays mirrors Eshu core's 7-day active-pending retention
+	// window. Keeping this window package-scoped here is deliberate for this
+	// release until workflowv1.CoordinatorStatusSnapshotRequest carries a
+	// retention window field.
+	pendingRetentionDays = 7
+
 	// activeCollectorInstancePendingGuard excludes pending rows whose owning
 	// collector instance is disabled, not claiming, or deactivated.
+	//
+	// Using NOT EXISTS preserves parity with Eshu core: pending rows whose
+	// collector_instance_id has not been reconciled into collector_instances
+	// yet are deliberately retained for the pendingRetentionDays (7-day) grace
+	// window so startup pending work is not hidden before ReconcileInstances
+	// runs, and age out once older than pendingRetentionDays.
+	//
+	// Checking inst.deactivated_at IS NOT NULL is defence in depth:
+	// ReconcileInstances clears deactivated_at on activation, so the branch
+	// guards against any direct or partial state where deactivated_at remains
+	// set alongside enabled=true and claims_enabled=true.
 	activeCollectorInstancePendingGuard = `NOT EXISTS (
       SELECT 1
       FROM collector_instances AS inst
@@ -29,12 +46,17 @@ const (
           OR inst.deactivated_at IS NOT NULL
         )
     )`
+)
 
+var (
 	// activePendingWorkItemPredicate restricts pending status aggregates to
-	// rows within the 7-day active window whose collector instance is active
-	// and claiming.
-	activePendingWorkItemPredicate = `COALESCE(visible_at, created_at) >= $1::timestamptz - INTERVAL '7 days'
-    AND ` + activeCollectorInstancePendingGuard
+	// rows within the pendingRetentionDays (7-day) active window whose
+	// collector instance is not disabled, non-claiming, or deactivated.
+	activePendingWorkItemPredicate = fmt.Sprintf(
+		"COALESCE(visible_at, created_at) >= $1::timestamptz - INTERVAL '%d days'\n    AND %s",
+		pendingRetentionDays,
+		activeCollectorInstancePendingGuard,
+	)
 
 	coordinatorStatusCountsQuery = `
 SELECT 'run' AS kind, status, COUNT(*)::BIGINT AS count
