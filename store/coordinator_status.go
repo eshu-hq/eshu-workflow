@@ -16,6 +16,26 @@ import (
 const maxRecentFailureWindowSeconds = math.MaxInt64 / int64(time.Second)
 
 const (
+	// activeCollectorInstancePendingGuard excludes pending rows whose owning
+	// collector instance is disabled, not claiming, or deactivated.
+	activeCollectorInstancePendingGuard = `NOT EXISTS (
+      SELECT 1
+      FROM collector_instances AS inst
+      WHERE inst.instance_id = workflow_work_items.collector_instance_id
+        AND inst.collector_kind = workflow_work_items.collector_kind
+        AND (
+          NOT inst.enabled
+          OR NOT inst.claims_enabled
+          OR inst.deactivated_at IS NOT NULL
+        )
+    )`
+
+	// activePendingWorkItemPredicate restricts pending status aggregates to
+	// rows within the 7-day active window whose collector instance is active
+	// and claiming.
+	activePendingWorkItemPredicate = `COALESCE(visible_at, created_at) >= $1::timestamptz - INTERVAL '7 days'
+    AND ` + activeCollectorInstancePendingGuard
+
 	coordinatorStatusCountsQuery = `
 SELECT 'run' AS kind, status, COUNT(*)::BIGINT AS count
 FROM workflow_runs
@@ -23,6 +43,8 @@ GROUP BY status
 UNION ALL
 SELECT 'work_item' AS kind, status, COUNT(*)::BIGINT AS count
 FROM workflow_work_items
+WHERE status <> 'pending'
+   OR (` + activePendingWorkItemPredicate + `)
 GROUP BY status
 UNION ALL
 SELECT 'completeness' AS kind, status, COUNT(*)::BIGINT AS count
@@ -47,6 +69,7 @@ SELECT
               SELECT MIN(COALESCE(visible_at, created_at))
               FROM workflow_work_items
               WHERE status = 'pending'
+                AND ` + activePendingWorkItemPredicate + `
             )
           )
         )::DOUBLE PRECISION,
@@ -131,6 +154,10 @@ WITH workflow_collector_backpressure AS (
       ) AS next_retry_delay_seconds
   FROM workflow_work_items
   WHERE status IN ('pending', 'claimed', 'failed_retryable', 'failed_terminal', 'expired')
+    AND (
+      status <> 'pending'
+      OR (` + activePendingWorkItemPredicate + `)
+    )
   GROUP BY collector_kind, collector_instance_id, source_system
 ),
 active_claims AS (
@@ -185,7 +212,12 @@ SELECT
 FROM workflow_work_items
 WHERE (
     status IN ('failed_retryable', 'failed_terminal', 'expired')
-    OR (status = 'pending' AND visible_at IS NOT NULL AND visible_at > $1)
+    OR (
+      status = 'pending'
+      AND visible_at IS NOT NULL
+      AND visible_at > $1
+      AND ` + activeCollectorInstancePendingGuard + `
+    )
   )
   AND NULLIF(BTRIM(COALESCE(last_failure_class, '')), '') IS NOT NULL
 GROUP BY collector_kind, collector_instance_id, source_system, failure_class
@@ -217,7 +249,7 @@ func (s *Store) CoordinatorStatusSnapshot(
 			snap.CollectorInstances, err = s.ListInstances(ctx)
 			return err
 		},
-		func() error { return s.loadCoordinatorStatusCounts(ctx, &snap) },
+		func() error { return s.loadCoordinatorStatusCounts(ctx, asOf, &snap) },
 		func() error { return s.loadCoordinatorSummaryScalars(ctx, asOf, recentCutoff, windowSeconds, &snap) },
 		func() (err error) {
 			snap.CollectorBackpressure, err = s.readCollectorBackpressure(ctx, asOf)
@@ -246,8 +278,12 @@ func (s *Store) CoordinatorStatusSnapshot(
 	return snap, nil
 }
 
-func (s *Store) loadCoordinatorStatusCounts(ctx context.Context, snap *workflowv1.CoordinatorStatusSnapshot) error {
-	rows, err := s.pool.Query(ctx, coordinatorStatusCountsQuery)
+func (s *Store) loadCoordinatorStatusCounts(
+	ctx context.Context,
+	asOf time.Time,
+	snap *workflowv1.CoordinatorStatusSnapshot,
+) error {
+	rows, err := s.pool.Query(ctx, coordinatorStatusCountsQuery, asOf.UTC())
 	if err != nil {
 		return fmt.Errorf("read coordinator status counts: %w", err)
 	}
