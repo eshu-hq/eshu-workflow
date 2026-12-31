@@ -87,6 +87,21 @@ ORDER BY
     ranked.updated_at DESC,
     ranked.work_item_id ASC
 `
+	registryCollectorFailureClassQuery = `
+SELECT
+    collector_kind,
+    BTRIM(last_failure_class) AS failure_class,
+    COUNT(*)::BIGINT AS count
+FROM workflow_work_items
+WHERE collector_kind IN ('oci_registry', 'package_registry')
+  AND status IN ('failed_retryable', 'failed_terminal')
+  AND NULLIF(BTRIM(COALESCE(last_failure_class, '')), '') IS NOT NULL
+GROUP BY collector_kind, failure_class
+ORDER BY collector_kind, failure_class
+`
+)
+
+var (
 	registryCollectorStatusQuery = `
 WITH registry_kinds(collector_kind) AS (
     VALUES ('oci_registry'), ('package_registry')
@@ -108,7 +123,8 @@ work_counts AS (
         collector_kind,
         COUNT(DISTINCT scope_id)
             FILTER (
-                WHERE status IN ('pending', 'claimed', 'failed_retryable')
+                WHERE status IN ('claimed', 'failed_retryable')
+                   OR (status = 'pending' AND ` + activePendingWorkItemPredicate + `)
             )::BIGINT AS active_scopes,
         COUNT(work_item_id)
             FILTER (
@@ -151,25 +167,16 @@ LEFT JOIN latest_completed
   ON latest_completed.collector_kind = kinds.collector_kind
 ORDER BY kinds.collector_kind
 `
-	registryCollectorFailureClassQuery = `
-SELECT
-    collector_kind,
-    BTRIM(last_failure_class) AS failure_class,
-    COUNT(*)::BIGINT AS count
-FROM workflow_work_items
-WHERE collector_kind IN ('oci_registry', 'package_registry')
-  AND status IN ('failed_retryable', 'failed_terminal')
-  AND NULLIF(BTRIM(COALESCE(last_failure_class, '')), '') IS NOT NULL
-GROUP BY collector_kind, failure_class
-ORDER BY collector_kind, failure_class
-`
 	registryMetadataTargetsQuery = `
 SELECT
     NULLIF(BTRIM(claim_ecosystem), '') AS ecosystem,
     COUNT(*)::BIGINT AS planned,
     COUNT(*) FILTER (WHERE status = 'completed')::BIGINT AS completed,
     COUNT(*) FILTER (
-        WHERE status IN ('pending', 'claimed', 'failed_retryable')
+        WHERE (
+            status IN ('claimed', 'failed_retryable')
+            OR (status = 'pending' AND ` + activePendingWorkItemPredicate + `)
+        )
           AND updated_at < $1::timestamptz - INTERVAL '24 hours'
     )::BIGINT AS stale,
     COUNT(*) FILTER (WHERE status IN ('failed_retryable', 'failed_terminal'))::BIGINT AS failed,

@@ -66,7 +66,7 @@ func TestCoordinatorStatusSubReadersFailClosedOnClosedPool(t *testing.T) {
 
 	now := time.Now().UTC()
 	var snap workflowv1.CoordinatorStatusSnapshot
-	if err := st.loadCoordinatorStatusCounts(ctx, &snap); err == nil {
+	if err := st.loadCoordinatorStatusCounts(ctx, now, &snap); err == nil {
 		t.Fatal("loadCoordinatorStatusCounts succeeded on closed pool")
 	}
 	if err := st.loadCoordinatorSummaryScalars(ctx, now, now.Add(-time.Hour), 3600, &snap); err == nil {
