@@ -16,7 +16,7 @@ import (
 // TargetPlanner to defer whole security_alert instances whenever any target
 // has scope "org" (including mixed org+repository configs) so core's
 // derived-planner owns org-shard expansion, sibling repository targets, and
-// shard retirements without double-planning (eshu-hq/eshu#13294).
+// shard retirements without double-planning.
 func TestServiceSkipsCoreDerivedSecurityAlertOrgInstances(t *testing.T) {
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 

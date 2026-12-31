@@ -15,9 +15,9 @@ import (
 )
 
 // reusablePin is the exact eshu-hq/.github commit the caller must pin (v3
-// with docs-check and opt-in Postgres bootstrap from #12/#32). A pin move fails
-// the tests until the new reusable body is re-verified.
-const reusablePin = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055"
+// with docs-check, public-hygiene, and opt-in Postgres bootstrap). A pin
+// move fails the tests until the new reusable body is re-verified.
+const reusablePin = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c"
 
 // actionlintSHA256 is the sha256 of actionlint 1.7.12's linux_amd64 tarball.
 const actionlintSHA256 = "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"

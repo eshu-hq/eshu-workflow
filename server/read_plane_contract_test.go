@@ -16,9 +16,8 @@ import (
 // TestReadPlaneServesRealState pins the behavioral contract of the five
 // protocol routes core never calls: every read/report route below resolves
 // through the service's own database, reflects writes the report plane
-// took, and (for reads) changes no state. This is the removal-gate pin
-// for #9376: the routes must hold this shape after the satellite owns
-// them, or the in-tree removal in eshu#8875 cannot land.
+// took, and (for reads) changes no state. The routes must hold this shape
+// under the standalone workflow service.
 func TestReadPlaneServesRealState(t *testing.T) {
 	st, _ := liveStore(t)
 	srv, err := server.New(st, nil)

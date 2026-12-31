@@ -16,7 +16,7 @@ RUN go mod download
 COPY . .
 # Target nodes are linux/amd64; pin GOARCH so builds on any host (e.g. arm64
 # dev boxes) produce a runnable binary. An unpinned build shipped an arm64
-# image that failed with "exec format error" on amd64 nodes (#8868).
+# image that failed with "exec format error" on amd64 nodes.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -trimpath \
     -ldflags="-s -w" \
