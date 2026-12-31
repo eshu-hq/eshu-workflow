@@ -9,7 +9,7 @@
 # eshu-hq/eshu-workflow here; no image name is hardcoded.
 #
 # Only linux/amd64 is built: EKS nodes are amd64, and the Dockerfile pins
-# GOARCH=amd64 for the same reason (#8868).
+# GOARCH=amd64 for the same reason.
 #
 # Pushes to main publish the moving :main and :latest tags plus an
 # immutable :sha-<long-sha> tag. A version tag publishes exactly that tag,

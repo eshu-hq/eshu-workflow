@@ -4,13 +4,13 @@
 # shared lane bodies inside the pinned eshu-hq/.github reusable, and
 # `ci-complete` aggregates. `ci-complete` is the ONLY context a ruleset
 # requires (org contract). The effective lane set inside `lanes` is lint,
-# test, race, shell, boundary, image, govulncheck, gosec, actionlint; the
-# inner names appear as `lanes / <lane>`.
+# test, race, shell, boundary, image, govulncheck, gosec, actionlint,
+# docs-check, public-hygiene; the inner names appear as `lanes / <lane>`.
 #
 # Lane bodies come from
 # eshu-hq/.github/.github/workflows/go-collector-ci.yml pinned to commit
-# 84ec542767d3c917279e78f09f7a8b15092ce055 (v3 with docs-check and opt-in
-# Postgres bootstrap from eshu-hq/.github#12/#32; never a mutable tag). Each run-* input below keys on the
+# 343f038577d14aee2ea588ee4b85827cc0467a9c (v3 with docs-check,
+# public-hygiene, and opt-in Postgres bootstrap; never a mutable tag). Each run-* input below keys on the
 # same path classes the retired inline lane used in its `if:`.
 # `changes` has no `if:` guard on purpose: every lane needs it, so skipping
 # it on a schedule run would skip every lane.
@@ -70,7 +70,7 @@
 # action runs inside the reusable at its pin):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   eshu-hq/.github go-collector-ci v3   84ec542767d3c917279e78f09f7a8b15092ce055
+#   eshu-hq/.github go-collector-ci v3   343f038577d14aee2ea588ee4b85827cc0467a9c
 
 name: ci
 
@@ -147,7 +147,7 @@ jobs:
     needs: [changes]
     # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
     # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: eshu-workflow
       go-version-file: go.mod
